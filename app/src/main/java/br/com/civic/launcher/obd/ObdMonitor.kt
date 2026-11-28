@@ -170,6 +170,24 @@ class ObdMonitor private constructor(private val ctx: Context) {
     /** Registro da conexão (mais novo primeiro): mostra por que o adaptador não conecta. */
     val registroConexao = mutableStateListOf<String>()
     private var relatorioFalhaEnviado = false
+    private var ultimoLigarBt = 0L
+
+    /** O Bluetooth do Android está ligado (o OBD depende dele)? */
+    val bluetoothLigado: Boolean get() = runCatching { adaptador?.isEnabled == true }.getOrDefault(false)
+
+    /** Liga o Bluetooth: direto quando o sistema deixa (até o Android 12); senão abre o pedido do sistema. */
+    fun ligarBluetooth() {
+        val bt = adaptador ?: return
+        val ok = runCatching { @Suppress("DEPRECATION") bt.enable() }.getOrDefault(false)
+        registrar(if (ok) "Pedido: ligar o Bluetooth (aceito)." else "Pedido: ligar o Bluetooth (abrindo a confirmação do sistema).")
+        if (!ok) runCatching {
+            ctx.startActivity(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        tentativas = 0
+        principal.postDelayed({ tentarAgora() }, 4_000)
+    }
 
     private fun registrar(msg: String) {
         val linha = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + "  " + msg
@@ -223,7 +241,17 @@ class ObdMonitor private constructor(private val ctx: Context) {
         tentativas++
         if (tentativas == 4 && !relatorioFalhaEnviado) { relatorioFalhaEnviado = true; AnaliseAdaptador.obter(ctx).enviarConexao(registroConexao.toList()) }
         val bt = adaptador ?: run { registrar("Este aparelho não tem Bluetooth disponível."); return }
-        if (!bt.isEnabled) { registrar("Bluetooth DESLIGADO na multimídia: ligue o Bluetooth."); return }
+        if (!bt.isEnabled) {
+            // O Bluetooth do Android da multimídia desliga às vezes (o ícone da central pode continuar aceso: o viva-voz é outro módulo).
+            // Tenta religar sozinho no máximo a cada 2 min.
+            val agora = SystemClock.elapsedRealtime()
+            if (agora - ultimoLigarBt > 120_000 || ultimoLigarBt == 0L) {
+                ultimoLigarBt = agora
+                val ok = runCatching { @Suppress("DEPRECATION") bt.enable() }.getOrDefault(false)
+                registrar(if (ok) "Bluetooth do Android estava DESLIGADO: pedi para ligar; conecto na próxima tentativa." else "Bluetooth do Android DESLIGADO e o sistema não deixou ligar sozinho: toque em \"Ligar Bluetooth\".")
+            } else registrar("Bluetooth do Android DESLIGADO na multimídia.")
+            return
+        }
         val salvo = prefs.getString("endereco", null)
         if (salvo != null && tentativas % 4 != 0) {
             registrar("Tentativa $tentativas: conectando direto no adaptador salvo ($salvo).")
@@ -259,7 +287,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
                     val l = listOfNotNull(u.tempMotor?.let { "motor $it °C" }, u.tensao?.let { "%.1f V".format(java.util.Locale.US, it) }, u.rpm?.takeIf { it > 0 }?.let { "$it rpm" })
                     if (l.isEmpty()) "" else " Últimas leituras (há ${idade(desconectouEm)}): ${l.joinToString(", ")}."
                 }.orEmpty()
-                "Indisponível: adaptador desconectado (sem energia ou fora de alcance).$ult$prox"
+                if (!bluetoothLigado) "Indisponível: o Bluetooth do Android da multimídia está DESLIGADO. Toque em \"Ligar Bluetooth\".$ult"
+                else "Indisponível: adaptador desconectado (sem energia, fora de alcance ou preso a outro aparelho, como o app no celular).$ult$prox"
             }
         }
     }

@@ -88,7 +88,7 @@ fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIr
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                     TextButton(onClick = { obd.alternarDemonstracao(); listaLayouts = false }) { Text(if (obd.estado == br.com.civic.launcher.obd.EstadoObd.Demonstracao) "Parar demonstração" else "Demonstração", fontSize = 18.sp) }
-                    TextButton(onClick = { listaLayouts = false; escolhendo = true }) { Text("Escolher adaptador", fontSize = 18.sp) }
+                    TextButton(onClick = { listaLayouts = false; escolhendo = true }) { Text("Adaptador OBD", fontSize = 18.sp) }
                 }
                 LayoutObd.entries.forEach { l ->
                     Text(l.rotulo + if (l == config.layoutObd) "  ✓" else "", fontSize = 20.sp,
@@ -145,27 +145,7 @@ fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIr
         }
     }
 
-    if (escolhendo) {
-        LaunchedEffect(Unit) { obd.buscarLista() }
-        AlertDialog(
-            onDismissRequest = { escolhendo = false },
-            confirmButton = { TextButton(onClick = { escolhendo = false }) { Text("Fechar", fontSize = 22.sp) } },
-            title = { Text("Escolher adaptador OBD") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (obd.buscandoLista) Text("Buscando aparelhos Bluetooth…", fontSize = 18.sp)
-                    else if (obd.encontrados.isEmpty()) Text("Nenhum aparelho encontrado. Ligue o carro e tente de novo.", fontSize = 18.sp)
-                    obd.encontrados.forEach { dispositivo ->
-                        Text(
-                            dispositivo.nome,
-                            fontSize = 24.sp,
-                            modifier = Modifier.fillMaxWidth().clickable { obd.escolher(dispositivo); escolhendo = false }.padding(vertical = 14.dp),
-                        )
-                    }
-                }
-            },
-        )
-    }
+    if (escolhendo) DialogoAdaptador(obd) { escolhendo = false }
 }
 
 /** Geometria do painel, em qualquer unidade (dp para posicionar, px para desenhar); `u` = 1 dp nessa unidade. */
