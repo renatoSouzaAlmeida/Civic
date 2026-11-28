@@ -307,20 +307,32 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     // ---------- busca BLE ----------
 
-    private fun nomeDe(d: BluetoothDevice, r: ScanResult? = null): String =
-        r?.scanRecord?.deviceName ?: runCatching { d.name }.getOrNull().orEmpty()
+    /** Nomes vistos na busca, por endereço: evita perguntar o nome ao sistema (chamada lenta) a cada anúncio recebido. */
+    private val nomesVistos = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun nomeDe(d: BluetoothDevice, r: ScanResult? = null): String {
+        r?.scanRecord?.deviceName?.takeIf { it.isNotBlank() }?.let { nomesVistos[d.address] = it; return it }
+        return nomesVistos[d.address] ?: runCatching { d.name }.getOrNull().orEmpty().also { nomesVistos[d.address] = it }
+    }
 
     private fun pareceAdaptador(d: BluetoothDevice): Boolean {
-        val n = nomeDe(d).lowercase()
+        val n = (nomesVistos[d.address] ?: "").lowercase()
         return listOf("veepeak", "obd", "elm", "vlink", "v-link", "vgate", "icar").any { n.contains(it) }
     }
 
     private var aoEncontrar: ((BluetoothDevice) -> Unit)? = null
+    private val vistosNaBusca = HashSet<String>()
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(tipo: Int, r: ScanResult) {
-            val nome = nomeDe(r.device, r)
-            if (nome.isNotEmpty() && encontrados.none { it.endereco == r.device.address }) {
-                encontrados = encontrados + DispositivoBle(nome, r.device.address)
+            // Roda na thread da tela e chega dezenas de vezes por segundo: só o nome do próprio anúncio (sem chamar o sistema)
+            // e cada aparelho é tratado uma vez por busca. Antes, perguntar o nome de cada anúncio deixava a tela lenta.
+            val end = r.device.address
+            if (end in vistosNaBusca) return // já tratado com nome nesta busca
+            val nome = r.scanRecord?.deviceName?.trim().orEmpty()
+            if (nome.isNotEmpty()) {
+                vistosNaBusca += end
+                nomesVistos[end] = nome
+                encontrados = encontrados + DispositivoBle(nome, end)
             }
             aoEncontrar?.invoke(r.device)
         }
@@ -330,10 +342,12 @@ class ObdMonitor private constructor(private val ctx: Context) {
         if (buscando) return
         val scanner = adaptador?.bluetoothLeScanner ?: run { registrar("Busca BLE indisponível (Bluetooth desligado?)."); return }
         buscando = true
+        vistosNaBusca.clear()
         if (aoAcharDispositivo != null) encontrados = emptyList()
         aoEncontrar = aoAcharDispositivo
         if (aoAcharDispositivo == null) buscandoLista = true else definirReal(EstadoObd.Procurando)
-        runCatching { scanner.startScan(scanCallback) }.onFailure { buscando = false; buscandoLista = false; registrar("Falha ao iniciar a busca BLE: ${it.message}") }
+        val ajustes = android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED).build()
+        runCatching { scanner.startScan(null, ajustes, scanCallback) }.onFailure { buscando = false; buscandoLista = false; registrar("Falha ao iniciar a busca BLE: ${it.message}") }
         principal.postDelayed({ pararBusca() }, duracaoMs)
     }
 
@@ -390,6 +404,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, novoEstado: Int) {
             if (novoEstado == BluetoothProfile.STATE_CONNECTED) {
                 registrar("Conectado ao adaptador (status $status). Lendo os serviços…")
+                // Guarda o endereço: nas próximas vezes conecta direto, sem busca.
+                prefs.edit().putString("endereco", g.device.address).apply()
                 if (!g.discoverServices()) registrar("Falha ao pedir os serviços do adaptador.")
             } else {
                 registrar("Desconectado (status $status${explicarStatus(status)}).")
