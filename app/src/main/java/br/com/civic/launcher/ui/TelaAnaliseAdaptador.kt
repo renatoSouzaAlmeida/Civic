@@ -36,6 +36,8 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
             BotaoPilula("Enviar relatório", Icons.Filled.CloudUpload, Modifier.weight(1f)) { a.enviar() }
             BotaoPilula("Limpar", Icons.Filled.DeleteSweep) { a.limpar() }
         }
+        SecaoConexaoObd(obd)
+        SecaoNotificacoesSistema()
 
         Secao("1. Varredura (o que o carro informa)") {
             Text("Ignição ligada (motor pode estar desligado). O app pergunta todos os PIDs suportados, a marcha (01A4), o hodômetro (01A6), o VIN e testa o tráfego CAN.", color = Cores.TextoSuave, fontSize = 15.sp)

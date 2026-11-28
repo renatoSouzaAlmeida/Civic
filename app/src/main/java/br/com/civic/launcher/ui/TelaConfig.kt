@@ -207,6 +207,7 @@ fun TelaConfig() {
             MusicaAoLigar()
             VolumeAuto()
             AvisosCelular()
+            SecaoNotificacoesSistema()
             SecaoLuzesCan()
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

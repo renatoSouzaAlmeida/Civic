@@ -85,6 +85,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
             cap.put(passo.chave, o)
         }
         j.put("capturas", cap)
+        j.put("registro_conexao", JSONArray(ObdMonitor.obter(ctx).registroConexao.toList()))
         j.put("diferencas", JSONObject().apply { PassoAnalise.entries.drop(1).forEach { p -> if (capturas[p] != null) put(p.chave, JSONArray(diferencas(p))) } })
         return j
     }
@@ -97,6 +98,16 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
             if (ok) enviadoEm = System.currentTimeMillis()
             situacao = if (ok) "Relatório enviado. Já dá para analisar na nuvem." else "Não foi possível enviar agora (sem internet?). Tente de novo."
         }
+    }
+
+    /** Envia o registro da conexão (feito sozinho quando o adaptador falha várias vezes seguidas). */
+    fun enviarConexao(registro: List<String>, aoTerminar: (Boolean) -> Unit = {}) =
+        enviarRelatorio("conexao_obd", JSONObject().put("registro", JSONArray(registro)).put("gerado_em", System.currentTimeMillis()), aoTerminar)
+
+    /** Grava um relatório qualquer em civic_relatorios. */
+    fun enviarRelatorio(tipo: String, dados: JSONObject, aoTerminar: (Boolean) -> Unit = {}) {
+        val corpo = JSONObject().put("dispositivo", Nuvem.obter(ctx).token).put("tipo", tipo).put("dados", dados)
+        Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal", aoTerminar)
     }
 
     fun limpar() { varredura = emptyList(); capturas.clear(); situacao = null; enviadoEm = 0L }

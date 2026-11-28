@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
@@ -166,6 +167,28 @@ class ObdMonitor private constructor(private val ctx: Context) {
     @Volatile private var tarefaCan: Boolean? = null // null = nada; false = captura "apagado"; true = captura "aceso"
     /** Análise do adaptador: "varredura" ou a chave de um PassoAnalise (captura CAN guiada). */
     @Volatile private var tarefaAnalise: String? = null
+    /** Registro da conexão (mais novo primeiro): mostra por que o adaptador não conecta. */
+    val registroConexao = mutableStateListOf<String>()
+    private var relatorioFalhaEnviado = false
+
+    private fun registrar(msg: String) {
+        val linha = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + "  " + msg
+        principal.post {
+            registroConexao.add(0, linha)
+            while (registroConexao.size > 60) registroConexao.removeAt(registroConexao.size - 1)
+        }
+    }
+
+    /** Esquece a tentativa em andamento e tenta conectar de novo agora (botão "Reconectar"). */
+    fun reconectarAgora(esquecerAdaptador: Boolean = false) {
+        registrar(if (esquecerAdaptador) "Pedido: esquecer o adaptador salvo e procurar de novo." else "Pedido: reconectar agora.")
+        if (esquecerAdaptador) prefs.edit().remove("endereco").apply()
+        pararBusca()
+        desconectar()
+        tentativas = 0
+        relatorioFalhaEnviado = false
+        principal.post { tentarAgora() }
+    }
     var capturaBase by mutableStateOf<Map<String, List<IntArray>>>(emptyMap())
         private set
     var capturaLigado by mutableStateOf<Map<String, List<IntArray>>>(emptyMap())
@@ -192,15 +215,24 @@ class ObdMonitor private constructor(private val ctx: Context) {
         val intervalo = minOf(15_000L shl tentativas.coerceAtMost(3), 120_000L)
         proximaTentativaEm = System.currentTimeMillis() + intervalo
         principal.postDelayed({ tentarConectar() }, intervalo)
+        tentarAgora()
+    }
+
+    private fun tentarAgora() {
         if (demo || estadoReal != EstadoObd.Desconectado) return
         tentativas++
-        val bt = adaptador ?: return
-        if (!bt.isEnabled) return
+        if (tentativas == 4 && !relatorioFalhaEnviado) { relatorioFalhaEnviado = true; AnaliseAdaptador.obter(ctx).enviarConexao(registroConexao.toList()) }
+        val bt = adaptador ?: run { registrar("Este aparelho não tem Bluetooth disponível."); return }
+        if (!bt.isEnabled) { registrar("Bluetooth DESLIGADO na multimídia: ligue o Bluetooth."); return }
         val salvo = prefs.getString("endereco", null)
-        if (salvo != null) {
-            runCatching { conectar(bt.getRemoteDevice(salvo)) }
+        if (salvo != null && tentativas % 4 != 0) {
+            registrar("Tentativa $tentativas: conectando direto no adaptador salvo ($salvo).")
+            runCatching { conectar(bt.getRemoteDevice(salvo)) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
         } else {
-            buscar(10_000) { d -> if (pareceAdaptador(d)) { pararBusca(); conectar(d) } }
+            // Sem adaptador salvo, ou a cada 4 tentativas: busca para ver se ele está anunciando (se não aparece, está sem energia
+            // ou conectado a outro aparelho, como o app do celular).
+            registrar("Tentativa $tentativas: procurando adaptadores BLE por 10 s…")
+            buscar(10_000) { d -> if (d.address == salvo || (salvo == null && pareceAdaptador(d))) { pararBusca(); registrar("Adaptador encontrado na busca: ${nomeDe(d)} (${d.address})."); conectar(d) } }
         }
     }
 
@@ -232,6 +264,12 @@ class ObdMonitor private constructor(private val ctx: Context) {
         }
     }
 
+    private fun explicarStatus(s: Int) = when (s) {
+        0 -> ""; 8 -> ": fora de alcance ou adaptador desligou"; 19 -> ": o adaptador encerrou a conexão"; 22 -> ": a multimídia encerrou a conexão"
+        62 -> ": falhou ao estabelecer a conexão"; 133 -> ": erro genérico do Bluetooth (adaptador ocupado com outro aparelho, fora de alcance ou Bluetooth travado)"
+        else -> ""
+    }
+
     private fun definirReal(novo: EstadoObd) {
         if (novo == EstadoObd.Conectado) { tentativas = 0; desconectouEm = 0L; ultimaRespostaEm = System.currentTimeMillis() }
         estadoReal = novo
@@ -261,11 +299,12 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     private fun buscar(duracaoMs: Long, aoAcharDispositivo: ((BluetoothDevice) -> Unit)?) {
         if (buscando) return
-        val scanner = adaptador?.bluetoothLeScanner ?: return
+        val scanner = adaptador?.bluetoothLeScanner ?: run { registrar("Busca BLE indisponível (Bluetooth desligado?)."); return }
         buscando = true
+        if (aoAcharDispositivo != null) encontrados = emptyList()
         aoEncontrar = aoAcharDispositivo
         if (aoAcharDispositivo == null) buscandoLista = true else definirReal(EstadoObd.Procurando)
-        runCatching { scanner.startScan(scanCallback) }.onFailure { buscando = false; buscandoLista = false }
+        runCatching { scanner.startScan(scanCallback) }.onFailure { buscando = false; buscandoLista = false; registrar("Falha ao iniciar a busca BLE: ${it.message}") }
         principal.postDelayed({ pararBusca() }, duracaoMs)
     }
 
@@ -274,7 +313,11 @@ class ObdMonitor private constructor(private val ctx: Context) {
         buscando = false
         buscandoLista = false
         runCatching { adaptador?.bluetoothLeScanner?.stopScan(scanCallback) }
-        if (estadoReal == EstadoObd.Procurando) definirReal(EstadoObd.Desconectado)
+        if (estadoReal == EstadoObd.Procurando) {
+            val vistos = encontrados.joinToString(", ") { it.nome }.ifEmpty { "nenhum aparelho com nome" }
+            registrar("Busca terminou sem o adaptador. Vistos: $vistos. Se o Veepeak não aparece, ele está sem energia ou conectado a outro aparelho (ex.: app no celular).")
+            definirReal(EstadoObd.Desconectado)
+        }
     }
 
     /** Para o seletor manual: lista os aparelhos BLE próximos por alguns segundos. */
@@ -296,7 +339,13 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private fun conectar(d: BluetoothDevice) {
         if (estadoReal == EstadoObd.Conectando || estadoReal == EstadoObd.Conectado) return
         definirReal(EstadoObd.Conectando)
-        gatt = d.connectGatt(ctx, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        val g = d.connectGatt(ctx, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        if (g == null) { registrar("O Android recusou abrir a conexão (connectGatt nulo)."); definirReal(EstadoObd.Desconectado); return }
+        gatt = g
+        // Vigia: se em 30 s não chegar a conectado, desiste e deixa a próxima tentativa recomeçar do zero.
+        principal.postDelayed({
+            if (gatt === g && estadoReal == EstadoObd.Conectando) { registrar("Tempo esgotado conectando (30 s) sem resposta do adaptador."); desconectar() }
+        }, 30_000)
     }
 
     private fun desconectar() {
@@ -311,8 +360,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, novoEstado: Int) {
             if (novoEstado == BluetoothProfile.STATE_CONNECTED) {
-                g.discoverServices()
+                registrar("Conectado ao adaptador (status $status). Lendo os serviços…")
+                if (!g.discoverServices()) registrar("Falha ao pedir os serviços do adaptador.")
             } else {
+                registrar("Desconectado (status $status${explicarStatus(status)}).")
                 principal.post {
                     sessao?.interrupt()
                     sessao = null
@@ -343,6 +394,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 if (notificacao != null && escritaEncontrada != null) break
             }
             if (notificacao == null || escritaEncontrada == null) {
+                registrar("Serviços lidos (status $status, ${g.services.size} serviços), mas sem o canal serial do ELM327: não parece um adaptador OBD.")
                 g.disconnect()
                 return
             }
@@ -381,7 +433,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
         if (sessao != null) return
         sessao = thread(name = "obd") {
             try {
-                for (cmd in listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) enviar(cmd, 4_000)
+                for (cmd in listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) {
+                    val r = enviar(cmd, 4_000)
+                    if (cmd == "ATZ") registrar("Adaptador respondeu ao ATZ: ${r?.replace(Regex("[\\s>]+"), " ")?.trim()?.ifEmpty { "(vazio)" } ?: "SEM RESPOSTA"}")
+                }
                 principal.post { definirReal(EstadoObd.Conectado) }
                 laco()
             } catch (_: InterruptedException) {
