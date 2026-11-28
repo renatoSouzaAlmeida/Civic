@@ -63,7 +63,10 @@ class VigiaService : Service() {
         override fun onReceive(c: android.content.Context, i: Intent) {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> apagouEm = System.currentTimeMillis()
-                Intent.ACTION_SCREEN_ON -> if (apagouEm > 0 && System.currentTimeMillis() - apagouEm > 60_000L) { apagouEm = 0; AbrirLauncher.agendar(this@VigiaService) }
+                Intent.ACTION_SCREEN_ON -> if (apagouEm > 0 && System.currentTimeMillis() - apagouEm > 60_000L) {
+                    Abertura.registrar(this@VigiaService, "multimídia acordou (tela apagada por ${(System.currentTimeMillis() - apagouEm) / 60_000} min)")
+                    apagouEm = 0; AbrirLauncher.agendar(this@VigiaService)
+                }
             }
         }
     }

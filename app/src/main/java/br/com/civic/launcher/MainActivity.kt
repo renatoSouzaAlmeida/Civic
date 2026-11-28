@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         MonitorTravamento.iniciar(this)
+        Abertura.registrar(this, if (savedInstanceState == null) "launcher aberto (${intent?.categories?.joinToString { it.substringAfterLast('.') } ?: "sem categoria"})" else "launcher recriado")
         enableEdgeToEdge()
         monitor = MediaMonitor(this)
         atualizador = Atualizador(this)

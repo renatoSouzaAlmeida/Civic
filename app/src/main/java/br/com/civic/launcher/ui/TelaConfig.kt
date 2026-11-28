@@ -184,6 +184,26 @@ fun TelaConfig() {
                     Opcao("Abrir o launcher", config.abrirAoLigar, Modifier.weight(1f)) { config.salvarAbrirAoLigar(true) }
                     Opcao("Não abrir", !config.abrirAoLigar, Modifier.weight(1f)) { config.salvarAbrirAoLigar(false) }
                 }
+                val home = remember { br.com.civic.launcher.Abertura.telaInicialPadrao(ctx) }
+                val ehHome = home == ctx.packageName
+                Text(
+                    "Tela inicial padrão do Android: " + br.com.civic.launcher.Abertura.nomeDoApp(ctx, home) + if (ehHome) " ✓" else "",
+                    color = if (ehHome) Cores.Ok else Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
+                if (!ehHome) {
+                    Text("Para abrir sozinho como os launchers da Play Store, escolha o Civic Renatin como tela inicial (Início) do Android.", color = Cores.TextoSuave, fontSize = 13.sp)
+                    BotaoPilula("Escolher o Civic Renatin como tela inicial", Icons.Filled.Notifications, Modifier.fillMaxWidth()) { br.com.civic.launcher.Abertura.escolherTelaInicial(ctx) }
+                }
+                if (!android.provider.Settings.canDrawOverlays(ctx)) {
+                    Text("Falta a permissão \"Sobrepor a outros apps\": sem ela o Android não deixa o launcher se abrir sozinho.", color = Cores.Texto, fontSize = 13.sp)
+                    BotaoPilula("Permitir sobrepor a outros apps", Icons.Filled.Layers, Modifier.fillMaxWidth()) {
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+                if (br.com.civic.launcher.Abertura.eventos.isNotEmpty()) {
+                    Text("Últimas aberturas (vão também para a nuvem)", color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    br.com.civic.launcher.Abertura.eventos.take(6).forEach { Text(it, color = Cores.TextoSuave, fontSize = 12.sp) }
+                }
             }
             SecaoGeofence()
             SecaoSos()

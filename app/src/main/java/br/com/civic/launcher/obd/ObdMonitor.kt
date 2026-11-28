@@ -288,18 +288,23 @@ class ObdMonitor private constructor(private val ctx: Context) {
             } else registrar("Bluetooth do Android DESLIGADO na multimídia.")
             return
         }
+        // 1) Adaptador pareado no Android (Bluetooth clássico, como o Car Scanner e o Torque usam): conexão serial (SPP).
+        //    Alterna com o BLE: tentativas ímpares pelo clássico; pares pelo BLE (endereço salvo ou busca).
+        val pareado = runCatching { bt.bondedDevices }.getOrNull().orEmpty().firstOrNull { pareceNome(runCatching { it.name }.getOrNull()) }
         val salvo = prefs.getString("endereco", null)
-        if (salvo != null) {
-            // Adaptador conhecido: conexão automática do próprio Bluetooth (autoConnect). O sistema fica esperando o adaptador e
+        if (pareado != null) {
+            if (tentativas % 2 == 1) { conectarClassico(pareado); return }
+            if (salvo != null) {
+                registrar("Tentativa $tentativas: BLE no adaptador salvo ($salvo).")
+                runCatching { conectar(bt.getRemoteDevice(salvo)) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
+                return
+            }
+        } else if (salvo != null) {
+            // Adaptador conhecido só por BLE: conexão automática do próprio Bluetooth (autoConnect). O sistema espera o adaptador e
             // conecta no instante em que ele liga, sem busca e sem o limite de buscas do Android. É o "já abre conectado".
             registrar("Aguardando o adaptador $salvo: conecta sozinho assim que ele ligar (sem busca).")
             runCatching { conectar(bt.getRemoteDevice(salvo), automatico = true) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
             return
-        }
-        // Sem adaptador salvo: primeiro os pareados no Android com nome de adaptador OBD.
-        runCatching { bt.bondedDevices }.getOrNull().orEmpty().firstOrNull { pareceNome(runCatching { it.name }.getOrNull()) }?.let { d ->
-            registrar("Adaptador pareado encontrado: ${d.name} (${d.address}). Conectando.")
-            conectar(d); return
         }
         // Senão, busca. O Android bloqueia em silêncio quem inicia mais de 5 buscas em 30 s: no mínimo 25 s entre buscas.
         val agora = SystemClock.elapsedRealtime()
@@ -424,9 +429,11 @@ class ObdMonitor private constructor(private val ctx: Context) {
     /** Guarda o adaptador escolhido e conecta nele. */
     fun escolher(d: DispositivoBle) {
         pararBusca()
-        prefs.edit().putString("endereco", d.endereco).apply()
         desconectar()
-        runCatching { conectar(adaptador!!.getRemoteDevice(d.endereco)) }
+        val dev = runCatching { adaptador!!.getRemoteDevice(d.endereco) }.getOrNull() ?: return
+        // Pareado no Android: Bluetooth clássico (porta serial); senão, BLE.
+        if (runCatching { dev.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED) conectarClassico(dev)
+        else { prefs.edit().putString("endereco", d.endereco).apply(); conectar(dev) }
     }
 
     // ---------- conexão GATT ----------
@@ -445,7 +452,82 @@ class ObdMonitor private constructor(private val ctx: Context) {
         }, 30_000)
     }
 
+    // ---------- conexão clássica (SPP) ----------
+
+    private val SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+    @Volatile private var socket: android.bluetooth.BluetoothSocket? = null
+    private var leitor: Thread? = null
+
+    /** Conecta pelo Bluetooth clássico (porta serial) num adaptador pareado. A conexão roda fora da tela (não trava). */
+    private fun conectarClassico(d: BluetoothDevice) {
+        if (estadoReal == EstadoObd.Conectando || estadoReal == EstadoObd.Conectado) return
+        definirReal(EstadoObd.Conectando)
+        val nome = runCatching { d.name }.getOrNull() ?: d.address
+        registrar("Conectando pelo Bluetooth clássico em $nome (${d.address})…")
+        thread(name = "obd-spp") {
+            runCatching { adaptador?.cancelDiscovery() }
+            val r = runCatching {
+                val sk = d.createRfcommSocketToServiceRecord(SPP)
+                try { sk.connect(); sk } catch (e: java.io.IOException) { runCatching { sk.close() }; throw e }
+            }.recoverCatching {
+                // Alguns adaptadores só respondem no canal 1 direto.
+                val sk = d.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(d, 1) as android.bluetooth.BluetoothSocket
+                try { sk.connect(); sk } catch (e: java.io.IOException) { runCatching { sk.close() }; throw e }
+            }
+            principal.post {
+                r.onSuccess { sk ->
+                    if (estadoReal != EstadoObd.Conectando || gatt != null) { runCatching { sk.close() }; return@post }
+                    socket = sk
+                    registrar("Conectado pelo Bluetooth clássico. Conversando com o adaptador…")
+                    iniciarLeitor(sk)
+                    iniciarSessao(null)
+                }.onFailure {
+                    registrar("Bluetooth clássico falhou: ${it.message ?: it.javaClass.simpleName}. (Adaptador desligado, ou preso a outro app/aparelho: feche o Car Scanner e o app do celular.)")
+                    if (estadoReal == EstadoObd.Conectando && gatt == null) definirReal(EstadoObd.Desconectado)
+                }
+            }
+        }
+    }
+
+    /** Lê o que o adaptador manda pela porta serial e entrega ao mesmo buffer do BLE. Se a leitura cair, a conexão caiu. */
+    private fun iniciarLeitor(sk: android.bluetooth.BluetoothSocket) {
+        leitor = thread(name = "obd-spp-leitor") {
+            val buf = ByteArray(512)
+            try {
+                val ent = sk.inputStream
+                while (true) {
+                    val n = ent.read(buf)
+                    if (n < 0) break
+                    val texto = String(buf, 0, n, Charsets.US_ASCII)
+                    synchronized(trava) {
+                        resposta.append(texto)
+                        if (resposta.contains('>')) { respostaPronta = true; trava.notifyAll() }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            principal.post {
+                if (socket !== sk) return@post
+                registrar("Conexão clássica caiu.")
+                val caiu = estadoReal == EstadoObd.Conectado
+                fecharClassico()
+                if (!demo && (dados.rpm != null || dados.tempMotor != null || dados.tensao != null)) { ultimosDados = dados; desconectouEm = System.currentTimeMillis(); dados = DadosObd() }
+                definirReal(EstadoObd.Desconectado)
+                if (caiu) acordar("conexão caiu")
+            }
+        }
+    }
+
+    private fun fecharClassico() {
+        val sk = socket ?: return
+        socket = null
+        sessao?.interrupt(); sessao = null
+        runCatching { sk.close() }
+        leitor = null
+    }
+
     private fun desconectar() {
+        fecharClassico()
         sessao?.interrupt()
         sessao = null
         runCatching { gatt?.disconnect(); gatt?.close() }
@@ -531,7 +613,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     // ---------- conversa com o ELM327 ----------
 
-    private fun iniciarSessao(g: BluetoothGatt) {
+    private fun iniciarSessao(g: BluetoothGatt?) {
         if (sessao != null) return
         sessao = thread(name = "obd") {
             try {
@@ -543,7 +625,12 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 laco()
             } catch (_: InterruptedException) {
             } finally {
-                principal.post { if (gatt === g) runCatching { g.disconnect() } }
+                val eu = Thread.currentThread()
+                principal.post {
+                    if (g != null) { if (gatt === g) runCatching { g.disconnect() } }
+                    // Clássico: se esta sessão terminou sozinha (erro), fecha a porta; o leitor percebe e trata como conexão caída.
+                    else if (sessao === eu) runCatching { socket?.close() }
+                }
             }
         }
     }
@@ -555,6 +642,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     /** Manda o comando sem esperar a resposta (limpa o buffer antes). */
     private fun escrever(comando: String): Boolean {
+        socket?.let { sk ->
+            synchronized(trava) { resposta.setLength(0); respostaPronta = false }
+            return runCatching { sk.outputStream.write((comando + "\r").toByteArray()); sk.outputStream.flush() }.isSuccess
+        }
         val c = escrita ?: return false
         val g = gatt ?: return false
         synchronized(trava) {
