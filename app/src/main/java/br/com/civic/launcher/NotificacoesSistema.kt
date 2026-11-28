@@ -70,6 +70,15 @@ class NotificacoesSistema private constructor(private val ctx: Context) {
         if (n.pacote != ctx.packageName && n.assinatura !in enviadas) enviar("notificacao_sistema", listOf(n), silencioso = true)
     }
 
+    /** As que interessam ao motorista: sem as fixas (serviços em execução) e sem as do próprio launcher. */
+    val visiveis: List<NotifSistema> get() = ativas.filter { !it.fixa && it.pacote != ctx.packageName && (it.titulo.isNotEmpty() || it.texto.isNotEmpty()) }
+
+    /** Apaga da multimídia todas as notificações que podem ser apagadas (as fixas ficam). */
+    fun limparTodas() {
+        runCatching { MediaListenerService.instancia?.cancelAllNotifications() }
+        ativas.removeAll { !it.fixa }
+    }
+
     fun removida(sbn: StatusBarNotification) { ativas.removeAll { it.chave == sbn.key } }
 
     /** Guarda no histórico; devolve true se o texto é novo. */

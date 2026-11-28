@@ -328,3 +328,14 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 - [x] **OBD pelo Bluetooth clássico + diagnóstico da abertura automática (28/11/2026):**
   - O Veepeak passou a aparecer **pareado no Android** ("VEEPEAK 66:1E:87:05:19:7C"), e o app só falava BLE: dava tempo esgotado e erro 133. O app agora também conecta pelo **Bluetooth clássico (porta serial SPP)**, o mesmo caminho do Car Scanner e do Torque, numa thread separada que não trava a tela. Com o adaptador pareado, alterna clássico e BLE; na lista "Procurar adaptadores", um aparelho pareado conecta pelo clássico.
   - **Abertura automática:** em Configurações > "Ao ligar a multimídia" aparecem a tela inicial padrão do Android (com o botão **Escolher o Civic Renatin como tela inicial**, que é como os launchers da Play Store abrem sozinhos), a permissão "Sobrepor a outros apps" e as últimas aberturas. Cada evento vai para a nuvem (tipo `abertura_launcher`: multimídia ligou ou acordou, app aberto, há quanto tempo a multimídia e o app estavam ligados), para saber se a central reinicia ou só suspende e se o app sobrevive.
+- [x] **Home: Notificações e Análise geral (28/11/2026):** dois botões no canto inferior esquerdo da Home.
+  - **Notificações** (ícone com contador): janela com as não lidas, os avisos do Civic Renatin e as notificações da multimídia agrupadas por app (ícone, título, texto, "há 5 min"), e o botão **Limpar todas** (apaga os avisos e as notificações da multimídia que podem ser apagadas).
+  - **Análise geral**: um clique lê tudo e grava um relatório único (`civic_relatorios`, tipo `analise_geral`):
+    - multimídia: modelo, Android, memória, disco, tempo ligada;
+    - app: versão e travamentos;
+    - launcher: tela inicial padrão, sobrepor, acesso às notificações, permissões, serviço, economia de bateria, aberturas;
+    - rede e nuvem;
+    - Bluetooth: ligado e aparelhos pareados;
+    - OBD: situação, registro, dados e, se conectado, a varredura completa (marcha, hodômetro, VIN, CAN);
+    - notificações.
+    - Mostra o resultado com ✓/⚠/✗.
