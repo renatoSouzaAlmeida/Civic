@@ -204,6 +204,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         pararBusca()
         desconectar()
         relatorioFalhaEnviado = false
+        ultimaBusca = 0L
         acordar("botão Reconectar")
     }
     var capturaBase by mutableStateOf<Map<String, List<IntArray>>>(emptyMap())
@@ -231,9 +232,13 @@ class ObdMonitor private constructor(private val ctx: Context) {
             ctx.applicationContext.registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
                     when (i.action) {
-                        BluetoothAdapter.ACTION_STATE_CHANGED -> if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
-                            registrar("Bluetooth ligou: conectando ao adaptador.")
-                            principal.postDelayed({ acordar("Bluetooth ligado") }, 1_500)
+                        BluetoothAdapter.ACTION_STATE_CHANGED -> when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
+                            BluetoothAdapter.STATE_ON -> {
+                                registrar("Bluetooth ligou: conectando ao adaptador.")
+                                principal.postDelayed({ acordar("Bluetooth ligado") }, 1_500)
+                            }
+                            // Bluetooth desligando: descarta a conexão pendente (ela não sobrevive) para recomeçar limpo quando religar.
+                            BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> if (estadoReal != EstadoObd.Desconectado) { registrar("Bluetooth desligou."); pararBusca(); desconectar() }
                         }
                         android.content.Intent.ACTION_SCREEN_ON -> acordar("tela acesa")
                     }
@@ -284,16 +289,24 @@ class ObdMonitor private constructor(private val ctx: Context) {
             return
         }
         val salvo = prefs.getString("endereco", null)
-        val rapido = SystemClock.elapsedRealtime() < rapidoAte
-        if (salvo != null && (rapido || tentativas % 4 != 0)) {
-            registrar("Tentativa $tentativas: conectando direto no adaptador salvo ($salvo).")
-            runCatching { conectar(bt.getRemoteDevice(salvo)) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
-        } else {
-            // Sem adaptador salvo, ou a cada 4 tentativas: busca para ver se ele está anunciando (se não aparece, está sem energia
-            // ou conectado a outro aparelho, como o app do celular).
-            registrar("Tentativa $tentativas: procurando adaptadores BLE por 10 s…")
-            buscar(10_000) { d -> if (d.address == salvo || (salvo == null && pareceAdaptador(d))) { pararBusca(); registrar("Adaptador encontrado na busca: ${nomeDe(d)} (${d.address})."); conectar(d) } }
+        if (salvo != null) {
+            // Adaptador conhecido: conexão automática do próprio Bluetooth (autoConnect). O sistema fica esperando o adaptador e
+            // conecta no instante em que ele liga, sem busca e sem o limite de buscas do Android. É o "já abre conectado".
+            registrar("Aguardando o adaptador $salvo: conecta sozinho assim que ele ligar (sem busca).")
+            runCatching { conectar(bt.getRemoteDevice(salvo), automatico = true) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
+            return
         }
+        // Sem adaptador salvo: primeiro os pareados no Android com nome de adaptador OBD.
+        runCatching { bt.bondedDevices }.getOrNull().orEmpty().firstOrNull { pareceNome(runCatching { it.name }.getOrNull()) }?.let { d ->
+            registrar("Adaptador pareado encontrado: ${d.name} (${d.address}). Conectando.")
+            conectar(d); return
+        }
+        // Senão, busca. O Android bloqueia em silêncio quem inicia mais de 5 buscas em 30 s: no mínimo 25 s entre buscas.
+        val agora = SystemClock.elapsedRealtime()
+        if (agora - ultimaBusca < 25_000) return
+        ultimaBusca = agora
+        registrar("Tentativa $tentativas: procurando adaptadores BLE por 12 s…")
+        buscar(12_000) { d -> if (pareceAdaptador(d)) { pararBusca(); registrar("Adaptador encontrado na busca: ${nomeDe(d)} (${d.address})."); conectar(d) } }
     }
 
     /**
@@ -304,7 +317,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
         fun idade(ms: Long): String { val s = ((agora - ms) / 1000).coerceAtLeast(0); return if (s < 90) "${s} s" else if (s < 5400) "${s / 60} min" else "${s / 3600} h" }
         return when (estado) {
             EstadoObd.Demonstracao -> "Modo de demonstração (dados simulados)"
-            EstadoObd.Procurando, EstadoObd.Conectando -> "Procurando ou conectando o adaptador…"
+            EstadoObd.Procurando -> "Procurando o adaptador…"
+            EstadoObd.Conectando -> "Aguardando o adaptador: conecta sozinho assim que ele ligar (ignição ligada)."
             EstadoObd.Conectado -> {
                 val calado = ultimaRespostaEm > 0 && agora - ultimaRespostaEm >= 10_000
                 when {
@@ -347,11 +361,16 @@ class ObdMonitor private constructor(private val ctx: Context) {
         return nomesVistos[d.address] ?: runCatching { d.name }.getOrNull().orEmpty().also { nomesVistos[d.address] = it }
     }
 
-    private fun pareceAdaptador(d: BluetoothDevice): Boolean {
-        val n = (nomesVistos[d.address] ?: "").lowercase()
+    private fun pareceAdaptador(d: BluetoothDevice): Boolean = pareceNome(nomesVistos[d.address])
+
+    private fun pareceNome(nome: String?): Boolean {
+        val n = nome.orEmpty().lowercase()
         return listOf("veepeak", "obd", "elm", "vlink", "v-link", "vgate", "icar").any { n.contains(it) }
     }
 
+    private var ultimaBusca = 0L
+    private val fimDaBusca = Runnable { pararBusca() }
+    private var semNome = 0
     private var aoEncontrar: ((BluetoothDevice) -> Unit)? = null
     private val vistosNaBusca = HashSet<String>()
     private val scanCallback = object : ScanCallback() {
@@ -359,13 +378,11 @@ class ObdMonitor private constructor(private val ctx: Context) {
             // Roda na thread da tela e chega dezenas de vezes por segundo: só o nome do próprio anúncio (sem chamar o sistema)
             // e cada aparelho é tratado uma vez por busca. Antes, perguntar o nome de cada anúncio deixava a tela lenta.
             val end = r.device.address
-            if (end in vistosNaBusca) return // já tratado com nome nesta busca
-            val nome = r.scanRecord?.deviceName?.trim().orEmpty()
-            if (nome.isNotEmpty()) {
-                vistosNaBusca += end
-                nomesVistos[end] = nome
-                encontrados = encontrados + DispositivoBle(nome, end)
-            }
+            if (!vistosNaBusca.add(end)) return // cada aparelho uma vez por busca
+            // Nome do anúncio; se o anúncio não traz nome, o nome que o sistema guardou (uma vez por aparelho).
+            val nome = r.scanRecord?.deviceName?.trim().orEmpty().ifEmpty { nomesVistos[end] ?: runCatching { r.device.name }.getOrNull()?.trim().orEmpty() }
+            nomesVistos[end] = nome
+            if (nome.isNotEmpty()) encontrados = encontrados + DispositivoBle(nome, end) else semNome++
             aoEncontrar?.invoke(r.device)
         }
     }
@@ -375,21 +392,24 @@ class ObdMonitor private constructor(private val ctx: Context) {
         val scanner = adaptador?.bluetoothLeScanner ?: run { registrar("Busca BLE indisponível (Bluetooth desligado?)."); return }
         buscando = true
         vistosNaBusca.clear()
+        semNome = 0
         if (aoAcharDispositivo != null) encontrados = emptyList()
         aoEncontrar = aoAcharDispositivo
         if (aoAcharDispositivo == null) buscandoLista = true else definirReal(EstadoObd.Procurando)
         val ajustes = android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED).build()
         runCatching { scanner.startScan(null, ajustes, scanCallback) }.onFailure { buscando = false; buscandoLista = false; registrar("Falha ao iniciar a busca BLE: ${it.message}") }
-        principal.postDelayed({ pararBusca() }, duracaoMs)
+        principal.removeCallbacks(fimDaBusca)
+        principal.postDelayed(fimDaBusca, duracaoMs)
     }
 
     private fun pararBusca() {
         if (!buscando) return
         buscando = false
         buscandoLista = false
+        principal.removeCallbacks(fimDaBusca)
         runCatching { adaptador?.bluetoothLeScanner?.stopScan(scanCallback) }
         if (estadoReal == EstadoObd.Procurando) {
-            val vistos = encontrados.joinToString(", ") { it.nome }.ifEmpty { "nenhum aparelho com nome" }
+            val vistos = encontrados.joinToString(", ") { it.nome }.ifEmpty { "nenhum aparelho com nome" } + " (+$semNome sem nome)"
             registrar("Busca terminou sem o adaptador. Vistos: $vistos. Se o Veepeak não aparece, ele está sem energia ou conectado a outro aparelho (ex.: app no celular).")
             definirReal(EstadoObd.Desconectado)
         }
@@ -411,12 +431,14 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     // ---------- conexão GATT ----------
 
-    private fun conectar(d: BluetoothDevice) {
+    private fun conectar(d: BluetoothDevice, automatico: Boolean = false) {
         if (estadoReal == EstadoObd.Conectando || estadoReal == EstadoObd.Conectado) return
         definirReal(EstadoObd.Conectando)
-        val g = d.connectGatt(ctx, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        val g = d.connectGatt(ctx, automatico, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (g == null) { registrar("O Android recusou abrir a conexão (connectGatt nulo)."); definirReal(EstadoObd.Desconectado); return }
         gatt = g
+        // Na conexão automática o sistema espera o adaptador o tempo que for: sem vigia.
+        if (automatico) return
         // Vigia: se em 30 s não chegar a conectado, desiste e deixa a próxima tentativa recomeçar do zero.
         principal.postDelayed({
             if (gatt === g && estadoReal == EstadoObd.Conectando) { registrar("Tempo esgotado conectando (30 s) sem resposta do adaptador."); desconectar() }
