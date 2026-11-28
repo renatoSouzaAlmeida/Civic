@@ -145,7 +145,7 @@ fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIr
         }
     }
 
-    if (escolhendo) DialogoAdaptador(obd) { escolhendo = false }
+    if (escolhendo) DialogoAdaptador(obd, aoAnalisar = { escolhendo = false; abaDiagnostico = 4; vendoFalhas = true }) { escolhendo = false }
 }
 
 /** Geometria do painel, em qualquer unidade (dp para posicionar, px para desenhar); `u` = 1 dp nessa unidade. */

@@ -36,6 +36,11 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
             BotaoPilula("Enviar relatório", Icons.Filled.CloudUpload, Modifier.weight(1f)) { a.enviar() }
             BotaoPilula("Limpar", Icons.Filled.DeleteSweep) { a.limpar() }
         }
+        Text(
+            "Travamentos da tela nesta sessão: ${br.com.civic.launcher.MonitorTravamento.quantidade}" +
+                (if (br.com.civic.launcher.MonitorTravamento.maiorMs > 0) " (o maior: %.1f s). Cada um vai para a nuvem com o trecho que travou.".format(br.com.civic.launcher.MonitorTravamento.maiorMs / 1000.0) else ""),
+            color = Cores.TextoSuave, fontSize = 14.sp,
+        )
         SecaoConexaoObd(obd)
         SecaoNotificacoesSistema()
 

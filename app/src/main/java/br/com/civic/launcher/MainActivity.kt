@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MonitorTravamento.iniciar(this)
         enableEdgeToEdge()
         monitor = MediaMonitor(this)
         atualizador = Atualizador(this)

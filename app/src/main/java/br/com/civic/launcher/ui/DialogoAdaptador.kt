@@ -25,7 +25,7 @@ import br.com.civic.launcher.obd.ObdMonitor
  * Reconectar agora, Procurar adaptadores (lista para escolher) e as últimas linhas do registro da conexão.
  */
 @Composable
-fun DialogoAdaptador(obd: ObdMonitor, aoFechar: () -> Unit) {
+fun DialogoAdaptador(obd: ObdMonitor, aoAnalisar: (() -> Unit)? = null, aoFechar: () -> Unit) {
     var buscou by remember { mutableStateOf(false) }
     // Atualiza a situação (Bluetooth ligado, contagem da próxima tentativa) a cada segundo.
     var tique by remember { mutableIntStateOf(0) }
@@ -55,6 +55,7 @@ fun DialogoAdaptador(obd: ObdMonitor, aoFechar: () -> Unit) {
                         )
                     }
                 }
+                aoAnalisar?.let { BotaoPilula("Analisar o que o carro informa (marcha, setas, faróis…)", Icons.Filled.Search, Modifier.fillMaxWidth()) { it() } }
                 Text("Registro da conexão", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (obd.registroConexao.isEmpty()) Text("Nenhuma tentativa registrada ainda.", fontSize = 14.sp)
                 obd.registroConexao.take(8).forEach { Text(it, fontSize = 13.sp, fontFamily = FontFamily.Monospace) }

@@ -203,9 +203,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
         if (esquecerAdaptador) prefs.edit().remove("endereco").apply()
         pararBusca()
         desconectar()
-        tentativas = 0
         relatorioFalhaEnviado = false
-        principal.post { tentarAgora() }
+        acordar("botão Reconectar")
     }
     var capturaBase by mutableStateOf<Map<String, List<IntArray>>>(emptyMap())
         private set
@@ -224,15 +223,47 @@ class ObdMonitor private constructor(private val ctx: Context) {
     fun iniciar() {
         if (iniciado) return
         iniciado = true
-        tentarConectar()
+        // Bluetooth desligado na abertura: liga já (antes esperava a primeira tentativa).
+        adaptador?.let { bt -> if (!bt.isEnabled) { ultimoLigarBt = SystemClock.elapsedRealtime(); val ok = runCatching { @Suppress("DEPRECATION") bt.enable() }.getOrDefault(false); registrar(if (ok) "Abertura: Bluetooth estava desligado, pedi para ligar." else "Abertura: Bluetooth desligado e o sistema não deixou ligar sozinho.") } }
+        // Acorda a conexão na hora quando o Bluetooth liga e quando a tela acende (ignição).
+        val filtro = android.content.IntentFilter().apply { addAction(BluetoothAdapter.ACTION_STATE_CHANGED); addAction(android.content.Intent.ACTION_SCREEN_ON) }
+        runCatching {
+            ctx.applicationContext.registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: android.content.Intent) {
+                    when (i.action) {
+                        BluetoothAdapter.ACTION_STATE_CHANGED -> if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
+                            registrar("Bluetooth ligou: conectando ao adaptador.")
+                            principal.postDelayed({ acordar("Bluetooth ligado") }, 1_500)
+                        }
+                        android.content.Intent.ACTION_SCREEN_ON -> acordar("tela acesa")
+                    }
+                }
+            }, filtro)
+        }
+        acordar("abertura do app")
+    }
+
+    /** Ciclo de tentativas (um só agendado por vez). */
+    private val ciclo = Runnable { tentarConectar() }
+    /** Até quando tenta a cada 5 s (após abrir o app, ligar o Bluetooth, acender a tela ou cair a conexão). */
+    private var rapidoAte = 0L
+
+    /** Recomeça as tentativas já, no modo rápido por 5 min (o mesmo efeito do botão "Reconectar agora", mas sozinho). */
+    private fun acordar(motivo: String) {
+        if (demo || estadoReal == EstadoObd.Conectado || estadoReal == EstadoObd.Conectando) return
+        rapidoAte = SystemClock.elapsedRealtime() + 5 * 60_000L
+        tentativas = 0
+        principal.removeCallbacks(ciclo)
+        principal.post(ciclo)
     }
 
     private fun tentarConectar() {
-        // Backoff: 15 s, 30 s, 60 s e no máximo 2 min entre tentativas enquanto o adaptador não aparece (poupa Bluetooth e bateria
-        // com o carro desligado); volta para 15 s assim que conecta.
-        val intervalo = minOf(15_000L shl tentativas.coerceAtMost(3), 120_000L)
+        // Modo rápido (5 s) nos primeiros minutos; depois backoff de 15 s, 30 s, 60 s e no máximo 2 min (poupa Bluetooth com o carro desligado).
+        val rapido = SystemClock.elapsedRealtime() < rapidoAte
+        val intervalo = if (rapido) 5_000L else minOf(15_000L shl tentativas.coerceAtMost(3), 120_000L)
         proximaTentativaEm = System.currentTimeMillis() + intervalo
-        principal.postDelayed({ tentarConectar() }, intervalo)
+        principal.removeCallbacks(ciclo)
+        principal.postDelayed(ciclo, intervalo)
         tentarAgora()
     }
 
@@ -253,7 +284,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
             return
         }
         val salvo = prefs.getString("endereco", null)
-        if (salvo != null && tentativas % 4 != 0) {
+        val rapido = SystemClock.elapsedRealtime() < rapidoAte
+        if (salvo != null && (rapido || tentativas % 4 != 0)) {
             registrar("Tentativa $tentativas: conectando direto no adaptador salvo ($salvo).")
             runCatching { conectar(bt.getRemoteDevice(salvo)) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
         } else {
@@ -420,7 +452,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
                         if (dados.rpm != null || dados.tempMotor != null || dados.tensao != null) { ultimosDados = dados; desconectouEm = System.currentTimeMillis() }
                         dados = DadosObd()
                     }
+                    val caiu = estadoReal == EstadoObd.Conectado
                     definirReal(EstadoObd.Desconectado)
+                    // Conexão que estava boa e caiu: volta ao modo rápido. Falha de quem nem conectou segue o ciclo normal.
+                    if (caiu) acordar("conexão caiu")
                 }
             }
         }
