@@ -339,3 +339,10 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - OBD: situação, registro, dados e, se conectado, a varredura completa (marcha, hodômetro, VIN, CAN);
     - notificações.
     - Mostra o resultado com ✓/⚠/✗.
+- [x] **Resultado da Análise geral (28/11/2026, 18:43):**
+  - **OBD conectou** pelo BLE (ELM327 v2.2, protocolo CAN 29 bits 500k). O Bluetooth clássico falhou porque o Veepeak não está mais pareado.
+  - **Launcher:** é a tela inicial padrão e abriu sozinha como Início às 19:06. A central não reinicia (estava ligada havia 71 h): só "dorme" e fecha os apps ao desligar a chave.
+  - **Carro (39 leituras):** nível do tanque, **% de etanol (0152)**, combustível "flex rodando com etanol", OBD Brasil (OBDBr-2), tensão do módulo, MAF, pedal, calibração da central 37805-R2A-M710 (PCM).
+  - **Não informa:** marcha (01A4), hodômetro (01A6) e chassi/VIN (0902 fora da lista do modo 09).
+  - **Teste guiado: 0 quadros** em todos os passos. O monitor do CAN só lia IDs de 11 bits no protocolo do carro (29 bits). Corrigido: agora escuta em 11 bits/500k e no protocolo do carro, e lê IDs de 11 e 29 bits. **Repetir o teste guiado.**
+  - Ruído removido: a central repete o aviso "Bluetooth ligou" a cada ~2 min mesmo ligado; agora só é registrado sem o OBD conectado.

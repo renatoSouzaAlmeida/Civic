@@ -147,8 +147,8 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
                 0x1F -> u16()?.let { "$it s" }
                 0x21, 0x31 -> u16()?.let { "$it km" }
                 0x42 -> u16()?.let { "%.2f V".format(it / 1000.0) }
-                0x51 -> when (a) { 1 -> "Gasolina"; 4 -> "Diesel"; 9 -> "Flex gasolina"; 10 -> "Flex etanol"; 8 -> "Etanol"; else -> "código $a" }
-                0x1C -> when (a) { 1 -> "OBD-II (EUA)"; 6 -> "EOBD"; 7 -> "EOBD + OBD-II"; 3 -> "OBD + OBD-II"; else -> "código $a" }
+                0x51 -> when (a) { 1 -> "Gasolina"; 2 -> "Metanol"; 3 -> "Etanol"; 4 -> "Diesel"; 5 -> "GLP"; 6 -> "GNV"; 8 -> "Elétrico"; 9 -> "Flex rodando com gasolina"; 10 -> "Flex rodando com metanol"; 11 -> "Flex rodando com etanol"; else -> "código $a" }
+                0x1C -> when (a) { 1 -> "OBD-II (EUA)"; 3 -> "OBD + OBD-II"; 6 -> "EOBD"; 7 -> "EOBD + OBD-II"; 28 -> "OBD Brasil (OBDBr-1)"; 29 -> "OBD Brasil (OBDBr-2)"; else -> "código $a" }
                 0x61, 0x62 -> "${a - 125} %"
                 0x63 -> u16()?.let { "$it Nm" }
                 0xA4 -> if (b.size >= 4) {

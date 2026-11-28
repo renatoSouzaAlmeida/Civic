@@ -171,6 +171,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
     val registroConexao = mutableStateListOf<String>()
     private var relatorioFalhaEnviado = false
     private var ultimoLigarBt = 0L
+    private var ultimoAvisoBt = 0L
 
     /** O Bluetooth do Android está ligado (o OBD depende dele)? */
     val bluetoothLigado: Boolean get() = runCatching { adaptador?.isEnabled == true }.getOrDefault(false)
@@ -233,7 +234,9 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 override fun onReceive(c: Context, i: android.content.Intent) {
                     when (i.action) {
                         BluetoothAdapter.ACTION_STATE_CHANGED -> when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
-                            BluetoothAdapter.STATE_ON -> {
+                            // A central repete esse aviso a cada ~2 min mesmo com o Bluetooth ligado: só registra se não estiver conectado.
+                            BluetoothAdapter.STATE_ON -> if (estadoReal != EstadoObd.Conectado && SystemClock.elapsedRealtime() - ultimoAvisoBt > 10_000) {
+                                ultimoAvisoBt = SystemClock.elapsedRealtime()
                                 registrar("Bluetooth ligou: conectando ao adaptador.")
                                 principal.postDelayed({ acordar("Bluetooth ligado") }, 1_500)
                             }
@@ -1013,8 +1016,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
             saida += LinhaVarredura(cmd, nome, b?.joinToString(" ") { "%02X".format(it) }.orEmpty(), if (b == null) "sem resposta" else if (cmd == "0900") null else texto)
         }
         // Teste rápido do CAN: quantos IDs passam pela tomada em 2 s.
-        val q = escutarCan(2_000)
-        saida += LinhaVarredura("ATMA", "Tráfego CAN na tomada (2 s)", q.keys.sorted().joinToString(" "), if (q.isEmpty()) "nenhum quadro" else "${q.size} IDs, ${q.values.sumOf { it.size }} quadros")
+        val q = escutarCan(4_000)
+        saida += LinhaVarredura("ATMA", "Tráfego CAN na tomada (4 s, 11 e 29 bits)", q.keys.sorted().joinToString(" "), if (q.isEmpty()) "nenhum quadro" else "${q.size} IDs, ${q.values.sumOf { it.size }} quadros")
         return saida
     }
 
@@ -1030,21 +1033,30 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     /** Liga o modo monitor (ATMA) por [ms] e devolve os quadros recebidos, agrupados por ID de 11 bits. */
     private fun escutarCan(ms: Long): Map<String, List<IntArray>> {
+        // O protocolo do carro (ex.: A7 = CAN 29 bits a 500k no Honda) é guardado para voltar a ele no fim.
+        val dpn = enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0"
         enviar("ATH1", 2_000); enviar("ATCAF0", 2_000)
-        escrever("ATMA")
-        Thread.sleep(ms)
-        val texto = synchronized(trava) { resposta.toString() }
-        escrever("") // qualquer caractere interrompe o monitor
-        aguardar(2_000)
-        enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
-        val linha = Regex("^[0-9A-F]{3}([0-9A-F]{2})+$")
         val quadros = HashMap<String, MutableList<IntArray>>()
-        for (bruto in texto.uppercase().split('\r', '\n')) {
-            val l = bruto.replace(" ", "").replace(">", "")
-            if (!linha.matches(l)) continue
-            val lista = quadros.getOrPut(l.substring(0, 3)) { ArrayList() }
-            if (lista.size < 200) lista += l.substring(3).chunked(2).map { it.toInt(16) }.toIntArray()
+        // O diagnóstico do Honda é em 29 bits, mas o tráfego do próprio carro (marcha, rodas, painel) costuma ser em 11 bits
+        // a 500k, e o ELM327 só mostra no monitor os quadros do protocolo escolhido: escuta nos dois.
+        for ((protocolo, tempo) in listOf("6" to ms * 6 / 10, dpn to ms * 4 / 10)) {
+            enviar("ATSP$protocolo", 2_000)
+            escrever("ATMA")
+            Thread.sleep(tempo)
+            val texto = synchronized(trava) { resposta.toString() }
+            escrever("") // qualquer caractere interrompe o monitor
+            aguardar(2_000)
+            for (bruto in texto.uppercase().split('\r', '\n')) {
+                val l = bruto.replace(" ", "").replace(">", "")
+                if (l.isEmpty() || !l.all { it in '0'..'9' || it in 'A'..'F' }) continue
+                // Sem espaços: ID de 11 bits = 3 dígitos (linha de tamanho ímpar); ID de 29 bits = 8 dígitos (tamanho par).
+                val tamId = if (l.length % 2 == 1) 3 else 8
+                if (l.length < tamId + 2 || l.length > tamId + 16) continue
+                val lista = quadros.getOrPut(l.substring(0, tamId)) { ArrayList() }
+                if (lista.size < 200) lista += l.substring(tamId).chunked(2).map { it.toInt(16) }.toIntArray()
+            }
         }
+        enviar("ATSP$dpn", 2_000); enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
         return quadros
     }
 
