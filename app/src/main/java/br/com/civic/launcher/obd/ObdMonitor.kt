@@ -786,7 +786,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
             }
             if (ciclo % 60 == 0) d = lerFalhas(d)
             // Sinais do carro (aprendidos no teste guiado): a cada 3 voltas, para pegar setas e trocas de marcha.
-            if (ciclo % 3 == 1) {
+            // Parado: toda volta, para perceber o P/N na hora (a central apaga segundos depois de desligar a chave).
+            if (ciclo % 3 == 1 || (d.velocidade ?: 0) < 3) {
                 val regras = MapaCan.obter(ctx).regras
                 if (regras.isNotEmpty()) d = aplicarCan(d, regras)
             }

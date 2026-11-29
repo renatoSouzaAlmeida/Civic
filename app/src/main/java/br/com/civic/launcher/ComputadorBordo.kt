@@ -125,34 +125,60 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     // ---------- sinais do carro na viagem (setas, faróis, cinto, marcha…) ----------
     private var acum: SinaisViagem? = null
     private var ultimoSinal = 0L
-    private var pDesde = 0L
-    /** Viagem encerrada pelo câmbio em P: não abre outra enquanto não sair do P ou andar. */
+    /** Viagem encerrada pelo câmbio (P ou N): não abre outra enquanto o carro seguir parado em P/N. */
     private var esperaSairDoP = false
+    /** Última viagem encerrada pelo câmbio: se o carro voltar a andar em até 3 min (era um N no semáforo), ela é retomada. */
+    private var encerradaPorCambio: Viagem? = null
+    private var encerradaEm = 0L
+    private var paradoEmPNDesde = 0L
+    private var vagaAvisada = false
 
-    /** Cada leitura do OBD: acumula os sinais na viagem em andamento e encerra a viagem quando a alavanca fica em P. */
+    /**
+     * Cada leitura do OBD: acumula os sinais na viagem em andamento e encerra a viagem no instante em que a alavanca vai
+     * para P ou N com o carro parado (a viagem vai do motor ligado até esse momento). A central apaga segundos depois de
+     * desligar a chave, então tudo é enviado na hora: a viagem (sem endereço; o endereço vai depois) e a vaga — em P na hora,
+     * em N depois de 5 s (para um N no semáforo não virar estacionamento; se o carro voltar a andar, a viagem é retomada).
+     */
     fun amostraSinais(d: br.com.civic.launcher.obd.DadosObd, demonstracao: Boolean) {
         val agora = System.currentTimeMillis()
         val andando = (d.velocidade ?: 0) >= 3
-        if (d.marcha != null && d.marcha != 'P' || andando) esperaSairDoP = false
-        val v = atual ?: run { ultimoSinal = agora; pDesde = 0L; return }
-        val a = acum ?: SinaisViagem.de(v.sinais.ifEmpty { null }).also { acum = it }
-        val dt = if (ultimoSinal == 0L) 0L else (agora - ultimoSinal).coerceIn(0, 5_000)
-        ultimoSinal = agora
-        val eventos = a.amostra(d, dt, agora, andando, (d.rpm ?: 0) > 400)
-        var nova = v.copy(sinais = a.estado())
-        eventos.forEach { e -> nova = nova.comEvento(agora, e.tipo, e.texto) }
-        atual = nova
-        // Câmbio em P por 15 s com o carro parado: estacionou. Marca a vaga, encerra a viagem e manda tudo para o banco.
-        if (d.marcha == 'P' && !andando && !demonstracao) {
-            if (pDesde == 0L) pDesde = agora
-            if (agora - pDesde >= 15_000) {
-                pDesde = 0L
-                atual = atual?.comEvento(agora, "marcha_p", "Câmbio em P")
-                esperaSairDoP = true
-                runCatching { LocalEstacionamento.obter(ctx).estacionar(manual = false, rapido = false) }
-                finalizar()
-            }
-        } else pDesde = 0L
+        val emPN = (d.marcha == 'P' || d.marcha == 'N') && !andando
+        if (!emPN) { paradoEmPNDesde = 0L; if (d.marcha != null || andando) esperaSairDoP = false }
+        val v = atual
+        if (v != null) {
+            val a = acum ?: SinaisViagem.de(v.sinais.ifEmpty { null }).also { acum = it }
+            val dt = if (ultimoSinal == 0L) 0L else (agora - ultimoSinal).coerceIn(0, 5_000)
+            ultimoSinal = agora
+            val eventos = a.amostra(d, dt, agora, andando, (d.rpm ?: 0) > 400)
+            var nova = v.copy(sinais = a.estado())
+            eventos.forEach { e -> nova = nova.comEvento(agora, e.tipo, e.texto) }
+            atual = nova
+        } else ultimoSinal = agora
+        if (!emPN || demonstracao) return
+        if (paradoEmPNDesde == 0L) { paradoEmPNDesde = agora; vagaAvisada = false }
+        // Encerra a viagem na hora (fim = agora) e envia já.
+        atual?.let { cur ->
+            atual = cur.copy(fim = agora).comEvento(agora, "cambio", "Câmbio em ${d.marcha}: viagem encerrada")
+            esperaSairDoP = true
+            val n = historico.size
+            finalizar(rapido = true)
+            encerradaPorCambio = if (historico.size > n) historico.firstOrNull() else null
+            encerradaEm = agora
+        }
+        // Vaga: em P na hora; em N depois de 5 s parado em N.
+        if (!vagaAvisada && (d.marcha == 'P' || agora - paradoEmPNDesde >= 5_000)) {
+            vagaAvisada = true
+            runCatching { LocalEstacionamento.obter(ctx).estacionar(manual = false, rapido = true) }
+        }
+    }
+
+    /** Retoma a viagem encerrada pelo câmbio (era só uma parada em N/P): tira do histórico e continua contando. */
+    private fun retomar(ant: Viagem, agora: Long): Viagem {
+        encerradaPorCambio = null
+        if (historico.firstOrNull()?.inicio == ant.inicio) { historico.removeAt(0); gravarHistorico() }
+        acum = SinaisViagem.de(ant.sinais.ifEmpty { null })
+        ultimaAmostra = agora
+        return ant.copy(eventos = ant.eventos.filterNot { it.tipo == "estacionou" }).comEvento(agora, "retomou", "Seguiu viagem (a parada em P/N não era o fim)")
     }
 
     /** A segurança avisa frenagem/aceleração brusca; entra na nota da viagem em andamento. */
@@ -177,7 +203,11 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (v != null && v.demonstracao != demonstracao) { finalizar(); v = null }
         if (v == null) {
             if (!andando && !ligado) { AlertasMotor.obter(ctx).definirExterna(TipoAlerta.Velocidade, null); return }
-            if (esperaSairDoP && !andando) return
+            val ant = encerradaPorCambio
+            if (ant != null && agora - encerradaEm < 3 * 60_000L && !esperaSairDoP) v = retomar(ant, agora)
+            else if (esperaSairDoP && !andando) return
+        }
+        if (v == null) {
             val p = runCatching { LocalEstacionamento.obter(ctx).posicaoRecente() }.getOrNull()
             v = Viagem(inicio = agora, fim = agora, demonstracao = demonstracao, latIni = p?.latitude, lonIni = p?.longitude)
                 .comEvento(agora, "partida", if (ligado) "Partida (motor ligado)" else "Partida (carro começou a andar)")
@@ -235,7 +265,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     }
 
     /** Encerra a viagem atual (automático após 5 min parado/desligado, ou pelo botão). */
-    fun finalizar(simulacao: Boolean = false) {
+    fun finalizar(simulacao: Boolean = false, rapido: Boolean = false) {
         val v0 = (atual ?: return).let { v -> acum?.let { v.copy(sinais = it.resultado().toString()) } ?: v.copy(sinais = SinaisViagem.de(v.sinais.ifEmpty { null }).resultado().toString()) }
         atual = null
         acum = null; ultimoSinal = 0L
@@ -249,37 +279,54 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (!v.demonstracao) Nuvem.obter(ctx).avisar("viagem", "🏁 Viagem: ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: ""))
         // Simulação (botão de demonstração do OBD): manda a mesma mensagem, marcada, para conferir o aviso no Telegram.
         else if (simulacao) Nuvem.obter(ctx).avisar("simulacao", "🧪 SIMULAÇÃO\n🏁 Viagem: ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: ""))
-        if (!v.demonstracao || simulacao) enviarParaNuvem(v)
+        if (!v.demonstracao || simulacao) enviarParaNuvem(v, rapido)
     }
 
     // ---------- envio para o banco (Casa Tech) ----------
 
     /** Resolve os endereços de saída e chegada (se houver internet/Geocoder), guarda na fila e tenta enviar. */
-    private fun enviarParaNuvem(v: Viagem) {
+    /** Versão mais recente enviada de cada viagem (início → fim): o envio com endereço não sobrescreve uma versão mais nova. */
+    private val versaoEnviada = HashMap<Long, Long>()
+
+    /**
+     * Guarda na fila e envia. Rápido (câmbio em P/N, a central vai apagar): vai já sem os endereços e, em seguida, de novo com
+     * os endereços (o banco sobrescreve pela mesma viagem). Normal: resolve os endereços antes.
+     */
+    private fun enviarParaNuvem(v: Viagem, rapido: Boolean = false) {
+        versaoEnviada[v.inicio] = v.fim
+        if (rapido) enfileirar(montarLinha(v, null, null))
         Thread {
             val le = LocalEstacionamento.obter(ctx)
             val eIni = if (v.latIni != null && v.lonIni != null) runCatching { le.endereco(v.latIni, v.lonIni) }.getOrNull() else null
             val eFim = if (v.latFim != null && v.lonFim != null) runCatching { le.endereco(v.latFim, v.lonFim) }.getOrNull() else null
-            val o = JSONObject().put("inicio", iso(v.inicio)).put("fim", iso(v.fim)).put("distancia_km", Math.round(v.distanciaKm * 100) / 100.0)
-                .put("duracao_s", v.duracaoMs / 1000).put("em_movimento_s", v.emMovimentoMs / 1000).put("vel_media", Math.round(v.velMedia * 10) / 10.0)
-                .put("vel_max", v.velMaxima).put("frenagens", v.frenagens).put("aceleracoes", v.aceleracoes).put("excessos", v.excessos).put("excesso_max_kmh", v.excessoMaxKmh).put("excesso_s", v.excessoMs / 1000)
-                .put("fonte", if (v.comObd) "obd" else "gps").put("simulado", v.demonstracao).put("versao_app", runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?")
-            if (v.comObd) { o.put("rpm_max", v.rpmMaximo).put("rpm_alto", v.rpmAlto) }
-            v.consumoMedio?.let { o.put("consumo_km_l", Math.round(it * 10) / 10.0) }
-            v.nota?.let { o.put("nota", it) }
-            if (v.serie.isNotEmpty()) o.put("serie", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
-            if (v.comObd) o.put("marcha_lenta_s", v.marchaLentaMs / 1000)
-            runCatching { JSONObject(v.sinais) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("sinais", it) }
-            if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto)) } })
-            v.latIni?.let { o.put("lat_ini", it) }; v.lonIni?.let { o.put("lon_ini", it) }
-            v.latFim?.let { o.put("lat_fim", it) }; v.lonFim?.let { o.put("lon_fim", it) }
-            eIni?.let { o.put("endereco_ini", it) }; eFim?.let { o.put("endereco_fim", it) }
-            principal.post {
-                val fila = runCatching { JSONArray(prefs.getString("fila_nuvem", "[]")) }.getOrDefault(JSONArray())
-                fila.put(o); prefs.edit().putString("fila_nuvem", fila.toString()).apply()
-                enviarPendentes()
-            }
+            if (rapido && eIni == null && eFim == null) return@Thread
+            val o = montarLinha(v, eIni, eFim)
+            principal.post { if (versaoEnviada[v.inicio] == v.fim) enfileirar(o) }
         }.start()
+    }
+
+    private fun enfileirar(o: JSONObject) {
+        val fila = runCatching { JSONArray(prefs.getString("fila_nuvem", "[]")) }.getOrDefault(JSONArray())
+        fila.put(o); prefs.edit().putString("fila_nuvem", fila.toString()).commit() // commit: grava já, a central pode apagar
+        enviarPendentes()
+    }
+
+    private fun montarLinha(v: Viagem, eIni: String?, eFim: String?): JSONObject {
+        val o = JSONObject().put("inicio", iso(v.inicio)).put("fim", iso(v.fim)).put("distancia_km", Math.round(v.distanciaKm * 100) / 100.0)
+            .put("duracao_s", v.duracaoMs / 1000).put("em_movimento_s", v.emMovimentoMs / 1000).put("vel_media", Math.round(v.velMedia * 10) / 10.0)
+            .put("vel_max", v.velMaxima).put("frenagens", v.frenagens).put("aceleracoes", v.aceleracoes).put("excessos", v.excessos).put("excesso_max_kmh", v.excessoMaxKmh).put("excesso_s", v.excessoMs / 1000)
+            .put("fonte", if (v.comObd) "obd" else "gps").put("simulado", v.demonstracao).put("versao_app", runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?")
+        if (v.comObd) { o.put("rpm_max", v.rpmMaximo).put("rpm_alto", v.rpmAlto) }
+        v.consumoMedio?.let { o.put("consumo_km_l", Math.round(it * 10) / 10.0) }
+        v.nota?.let { o.put("nota", it) }
+        if (v.serie.isNotEmpty()) o.put("serie", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
+        if (v.comObd) o.put("marcha_lenta_s", v.marchaLentaMs / 1000)
+        runCatching { JSONObject(v.sinais) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("sinais", it) }
+        if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto)) } })
+        v.latIni?.let { o.put("lat_ini", it) }; v.lonIni?.let { o.put("lon_ini", it) }
+        v.latFim?.let { o.put("lat_fim", it) }; v.lonFim?.let { o.put("lon_fim", it) }
+        eIni?.let { o.put("endereco_ini", it) }; eFim?.let { o.put("endereco_fim", it) }
+        return o
     }
 
     private var enviando = false
@@ -296,7 +343,10 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         // Mesmos campos em todas as linhas (nulos quando faltam), senão o banco recusa o lote com erro 400.
         val campos = listOf("inicio", "fim", "distancia_km", "duracao_s", "em_movimento_s", "vel_media", "vel_max", "frenagens", "aceleracoes", "excessos", "excesso_max_kmh", "excesso_s",
             "fonte", "simulado", "versao_app", "rpm_max", "rpm_alto", "consumo_km_l", "nota", "lat_ini", "lon_ini", "lat_fim", "lon_fim", "endereco_ini", "endereco_fim", "eventos", "serie", "marcha_lenta_s", "sinais")
-        val lote = JSONArray(); for (i in 0 until fila.length()) lote.put(JSONObject(fila.getJSONObject(i).toString()).put("dispositivo", nuvem.token).also { o -> campos.forEach { k -> if (!o.has(k)) o.put(k, JSONObject.NULL) } })
+        // A mesma viagem pode estar duas vezes (envio rápido e depois com endereço): no lote vai só a última (o banco recusa repetida).
+        val porInicio = LinkedHashMap<String, JSONObject>()
+        for (i in 0 until fila.length()) fila.getJSONObject(i).let { porInicio.remove(it.optString("inicio")); porInicio[it.optString("inicio")] = it }
+        val lote = JSONArray(); porInicio.values.forEach { lote.put(JSONObject(it.toString()).put("dispositivo", nuvem.token).also { o -> campos.forEach { k -> if (!o.has(k)) o.put(k, JSONObject.NULL) } }) }
         val n = fila.length()
         enviando = true
         nuvem.enviarJson("/rest/v1/civic_viagens?on_conflict=dispositivo,inicio", lote.toString(), "resolution=merge-duplicates") { ok ->
@@ -306,6 +356,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
                     val atual2 = runCatching { JSONArray(prefs.getString("fila_nuvem", "[]")) }.getOrDefault(JSONArray())
                     val resto = JSONArray(); for (i in n until atual2.length()) resto.put(atual2.get(i))
                     prefs.edit().putString("fila_nuvem", resto.toString()).apply()
+                    if (resto.length() > 0) enviarPendentes()
                 }
             }
         }

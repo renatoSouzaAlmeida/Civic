@@ -368,3 +368,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - **Câmbio em P:** P por 15 s com o carro parado marca a vaga, encerra a viagem e envia tudo para o banco. A próxima viagem só começa ao sair do P ou andar.
   - **Passageiros:** o Civic 2012 só tem o aviso de cinto do motorista, então o dos passageiros não deve estar na rede. Se o teste mostrar algo, entra depois.
   - **Depende de refazer o teste guiado** (o de 29/11 se perdeu na atualização).
+- [x] **Fim da viagem pelo câmbio em P ou N (29/11/2026):** a viagem vai do motor ligado até o instante em que a alavanca vai para **P ou N** com o carro parado: o tempo e os km param ali. Como a central apaga segundos depois de desligar a chave (sequência do dono: N, freio de mão, P, desliga), tudo é enviado **na hora**:
+  - a viagem sai sem os endereços (fila gravada em disco na hora) e é reenviada em seguida com os endereços (o banco sobrescreve a mesma viagem);
+  - a vaga: em **P na hora**, em **N depois de 5 s** (um N no semáforo não vira estacionamento);
+  - se o carro voltar a andar em até 3 min, a viagem é **retomada** (era só uma parada), sem abrir outra;
+  - parado, o app confere a alavanca a cada volta da leitura (antes, a cada 3).
