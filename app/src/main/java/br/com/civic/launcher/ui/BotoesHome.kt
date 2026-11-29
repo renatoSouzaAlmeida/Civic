@@ -11,6 +11,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocalParking
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
@@ -119,74 +126,158 @@ private fun tempoRelativo(ms: Long, agora: Long = System.currentTimeMillis()): S
     }
 }
 
-/** Notificações não lidas: avisos do Civic Renatin e notificações da multimídia agrupadas por app, com ícone e hora. */
+/** Uma notificação pronta para a tela (aviso do Civic Renatin ou da multimídia). */
+private class NotifUi(
+    val chave: String, val origem: String, val app: String, val icone: ImageBitmap?, val vetor: ImageVector,
+    val titulo: String, val texto: String, val em: Long, val remover: () -> Unit,
+)
+
+private fun iconeDoAviso(tipo: String): ImageVector {
+    val t = tipo.lowercase()
+    return when {
+        "estacion" in t || "vaga" in t -> Icons.Filled.LocalParking
+        "manuten" in t -> Icons.Filled.Build
+        "abastec" in t || "combust" in t -> Icons.Filled.LocalGasStation
+        "sos" in t || "colis" in t || "alerta" in t || "motor" in t || "bateria" in t -> Icons.Filled.Warning
+        "versao" in t || "atualiz" in t -> Icons.Filled.SystemUpdate
+        else -> Icons.Filled.DirectionsCar
+    }
+}
+
+private fun secaoDoDia(ms: Long): String {
+    val c = java.util.Calendar.getInstance()
+    val hoje = c.get(java.util.Calendar.DAY_OF_YEAR) to c.get(java.util.Calendar.YEAR)
+    c.timeInMillis = ms
+    val dia = c.get(java.util.Calendar.DAY_OF_YEAR) to c.get(java.util.Calendar.YEAR)
+    c.timeInMillis = System.currentTimeMillis() - 86_400_000L
+    val ontem = c.get(java.util.Calendar.DAY_OF_YEAR) to c.get(java.util.Calendar.YEAR)
+    return when (dia) { hoje -> "Hoje"; ontem -> "Ontem"; else -> "Anteriores" }
+}
+
+/**
+ * Central de notificações em painel lateral (entra pela direita): filtros por app em chips, separação Hoje / Ontem /
+ * Anteriores, cartões com o ícone do app, hora relativa e X para dispensar cada uma, e "Limpar todas" no topo.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ModalNotificacoes(aoFechar: () -> Unit) {
     val ctx = LocalContext.current
     val central = remember { CentralNotificacoes.obter(ctx) }
     val ns = remember { NotificacoesSistema.obter(ctx) }
-    val avisos = central.itens.filter { !it.lida }
-    val porApp = ns.visiveis.sortedByDescending { it.em }.groupBy { it.pacote }
-    val total = avisos.size + ns.visiveis.size
+    val icones = remember { HashMap<String, ImageBitmap?>() }
+    fun iconeDe(pacote: String) = icones.getOrPut(pacote) {
+        runCatching { ctx.packageManager.getApplicationIcon(pacote).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+    }
+    val todas = buildList {
+        central.itens.filter { !it.lida }.forEach { n ->
+            add(NotifUi("c${n.id}", "civic", "Civic Renatin", null, iconeDoAviso(n.tipo), n.tipo.replaceFirstChar { it.uppercase() }, n.mensagem, n.data) { central.remover(n.id) })
+        }
+        ns.visiveis.forEach { n ->
+            add(NotifUi("s${n.chave}", n.pacote, n.app, iconeDe(n.pacote), Icons.Filled.Notifications, n.titulo, n.texto, n.em) { ns.dispensar(n.chave) })
+        }
+    }.sortedByDescending { it.em }
+    var filtro by remember { mutableStateOf<String?>(null) }
+    val lista = if (filtro == null) todas else todas.filter { it.origem == filtro }
+    val apps = todas.groupBy { it.origem }.map { (origem, l) -> Triple(origem, l.first(), l.size) }
     val fechar = { central.marcarTodasLidas(); aoFechar() }
+    val visivel = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
 
-    JanelaHome(
-        "Notificações", if (total == 0) "Tudo em dia" else "$total não lida(s)", Icons.Filled.Notifications, fechar,
-        rodape = {
-            if (total > 0) BotaoPilula("Limpar todas", Icons.Filled.DeleteSweep) { central.limpar(); ns.limparTodas(); aoFechar() }
-        },
-    ) {
-        if (total == 0) {
-            Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Filled.CheckCircle, null, tint = Cores.Ok, modifier = Modifier.size(56.dp))
-                Text("Nenhuma notificação não lida.", color = Cores.TextoSuave, fontSize = 17.sp)
-            }
-        }
-        if (avisos.isNotEmpty()) {
-            GrupoNotif("Civic Renatin", null, avisos.size) {
-                avisos.forEach { n -> LinhaNotif(n.tipo.replaceFirstChar { it.uppercase() }, n.mensagem, n.data) }
-            }
-        }
-        porApp.forEach { (pacote, lista) ->
-            val icone = remember(pacote) {
-                runCatching { ctx.packageManager.getApplicationIcon(pacote).toBitmap(72, 72).asImageBitmap() }.getOrNull()
-            }
-            GrupoNotif(lista.first().app, icone, lista.size) {
-                lista.forEach { n -> LinhaNotif(n.titulo, n.texto, n.em) }
+    Dialog(onDismissRequest = fechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().toqueSuave(fechar)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visivel, Modifier.align(Alignment.CenterEnd),
+                enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
+            ) {
+                Column(
+                    Modifier.fillMaxHeight().widthIn(max = 600.dp).fillMaxWidth(0.46f).padding(10.dp)
+                        .clip(RoundedCornerShape(28.dp)).background(Cores.Fundo).border(1.dp, Cores.Borda, RoundedCornerShape(28.dp))
+                        .toqueSuave { } // toque dentro do painel não fecha
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // Cabeçalho
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Notificações", color = Cores.Texto, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(if (todas.isEmpty()) "Tudo em dia" else "${todas.size} nova(s)", color = Cores.TextoSuave, fontSize = 14.sp)
+                        }
+                        if (todas.isNotEmpty()) Row(
+                            Modifier.clip(RoundedCornerShape(20.dp)).background(Cores.Chip).toqueSuave { central.limpar(); ns.limparTodas(); aoFechar() }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Filled.DeleteSweep, null, tint = Cores.Destaque, modifier = Modifier.size(18.dp))
+                            Text("Limpar todas", color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(Cores.Chip).toqueSuave(fechar), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Close, "Fechar", tint = Cores.Texto, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    // Filtros por app
+                    if (apps.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChipFiltro("Todas", null, null, todas.size, filtro == null) { filtro = null }
+                        apps.forEach { (origem, ex, qtd) -> ChipFiltro(ex.app, ex.icone, ex.vetor, qtd, filtro == origem) { filtro = origem } }
+                    }
+                    if (lista.isEmpty()) {
+                        Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(96.dp).clip(CircleShape).background(Cores.Ok.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.NotificationsNone, null, tint = Cores.Ok, modifier = Modifier.size(48.dp))
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text("Tudo em dia", color = Cores.Texto, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Nenhuma notificação nova.", color = Cores.TextoSuave, fontSize = 15.sp)
+                        }
+                    } else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        lista.groupBy { secaoDoDia(it.em) }.forEach { (secao, itens) ->
+                            item(key = "secao-$secao") {
+                                Text(secao.uppercase(), color = Cores.TextoSuave, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+                                    modifier = Modifier.padding(top = 4.dp, start = 4.dp).animateItem())
+                            }
+                            items(itens.size, key = { itens[it].chave }) { i -> CartaoNotif(itens[i], Modifier.animateItem()) }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun GrupoNotif(app: String, icone: ImageBitmap?, qtd: Int, linhas: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, RoundedCornerShape(18.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+private fun ChipFiltro(rotulo: String, icone: ImageBitmap?, vetor: ImageVector?, qtd: Int, ativo: Boolean, aoTocar: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(20.dp)).background(if (ativo) Cores.Destaque else Cores.Chip).toqueSuave(aoTocar).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (icone != null) Image(icone, null, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
-            else Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Cores.Destaque), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Notifications, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
-            Text(app, color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Cores.Chip).padding(horizontal = 10.dp, vertical = 3.dp)) {
-                Text("$qtd", color = Cores.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        linhas()
+        if (icone != null) Image(icone, null, Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)))
+        else if (vetor != null) Icon(vetor, null, tint = if (ativo) Color.White else Cores.Destaque, modifier = Modifier.size(18.dp))
+        Text(rotulo, color = if (ativo) Color.White else Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text("$qtd", color = if (ativo) Color.White.copy(alpha = 0.8f) else Cores.TextoSuave, fontSize = 13.sp)
     }
 }
 
 @Composable
-private fun LinhaNotif(titulo: String, texto: String, em: Long) {
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.padding(top = 7.dp).size(8.dp).clip(CircleShape).background(Cores.Destaque))
-        Column(Modifier.weight(1f)) {
-            if (titulo.isNotEmpty()) Text(titulo, color = Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (texto.isNotEmpty()) Text(texto, color = Cores.TextoSuave, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+private fun CartaoNotif(n: NotifUi, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, RoundedCornerShape(20.dp)).padding(14.dp),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (n.icone != null) Image(n.icone, null, Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)))
+        else Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4D9BFF), Color(0xFF1F4FC4)))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(n.vetor, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(n.app, color = Cores.Destaque, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text("  ·  " + tempoRelativo(n.em), color = Cores.TextoSuave, fontSize = 13.sp, maxLines = 1)
+            }
+            if (n.titulo.isNotEmpty()) Text(n.titulo, color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (n.texto.isNotEmpty()) Text(n.texto, color = Cores.TextoSuave, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        Text(tempoRelativo(em), color = Cores.TextoSuave, fontSize = 12.sp)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(Cores.Chip).toqueSuave(n.remover), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Close, "Dispensar", tint = Cores.TextoSuave, modifier = Modifier.size(16.dp))
+        }
     }
 }
 

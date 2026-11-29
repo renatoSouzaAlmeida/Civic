@@ -346,3 +346,10 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - **Não informa:** marcha (01A4), hodômetro (01A6) e chassi/VIN (0902 fora da lista do modo 09).
   - **Teste guiado: 0 quadros** em todos os passos. O monitor do CAN só lia IDs de 11 bits no protocolo do carro (29 bits). Corrigido: agora escuta em 11 bits/500k e no protocolo do carro, e lê IDs de 11 e 29 bits. **Repetir o teste guiado.**
   - Ruído removido: a central repete o aviso "Bluetooth ligou" a cada ~2 min mesmo ligado; agora só é registrado sem o OBD conectado.
+- [x] **OBD mais rápido e notificações novas (29/11/2026):**
+  - **OBD:** a conexão com o adaptador conhecido usava a conexão automática do Android (autoConnect), que procura em modo de economia e podia levar minutos. Agora, nos primeiros 5 min depois de abrir o app, ligar o Bluetooth ou acender a tela, faz **conexão direta** (1 a 3 s com o adaptador ligado), com nova tentativa a cada ~12 s. A automática fica só para depois. O registro mostra "OBD pronto em X s" e vai para a nuvem a cada conexão.
+  - **Notificações:** painel lateral que entra pela direita, com:
+    - chips de filtro por app (com ícone e contagem);
+    - seções Hoje / Ontem / Anteriores;
+    - cartões com o ícone do app (avisos do Civic com ícone por tipo: vaga, manutenção, combustível, alerta), hora relativa e X para dispensar cada uma;
+    - "Limpar todas" no topo e tela "Tudo em dia" quando não há nada.

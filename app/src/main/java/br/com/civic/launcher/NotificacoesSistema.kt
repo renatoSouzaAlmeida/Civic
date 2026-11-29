@@ -79,6 +79,12 @@ class NotificacoesSistema private constructor(private val ctx: Context) {
         ativas.removeAll { !it.fixa }
     }
 
+    /** Apaga uma notificação da multimídia (some também da barra do sistema). */
+    fun dispensar(chave: String) {
+        runCatching { MediaListenerService.instancia?.cancelNotification(chave) }
+        ativas.removeAll { it.chave == chave }
+    }
+
     fun removida(sbn: StatusBarNotification) { ativas.removeAll { it.chave == sbn.key } }
 
     /** Guarda no histórico; devolve true se o texto é novo. */

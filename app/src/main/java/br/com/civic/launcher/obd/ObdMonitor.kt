@@ -260,6 +260,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private fun acordar(motivo: String) {
         if (demo || estadoReal == EstadoObd.Conectado || estadoReal == EstadoObd.Conectando) return
         rapidoAte = SystemClock.elapsedRealtime() + 5 * 60_000L
+        if (acordouEm == 0L) acordouEm = SystemClock.elapsedRealtime()
         tentativas = 0
         principal.removeCallbacks(ciclo)
         principal.post(ciclo)
@@ -303,10 +304,13 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 return
             }
         } else if (salvo != null) {
-            // Adaptador conhecido só por BLE: conexão automática do próprio Bluetooth (autoConnect). O sistema espera o adaptador e
-            // conecta no instante em que ele liga, sem busca e sem o limite de buscas do Android. É o "já abre conectado".
-            registrar("Aguardando o adaptador $salvo: conecta sozinho assim que ele ligar (sem busca).")
-            runCatching { conectar(bt.getRemoteDevice(salvo), automatico = true) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
+            // Adaptador conhecido só por BLE. Nos primeiros minutos (abriu o app, ligou o Bluetooth, acendeu a tela): conexão
+            // DIRETA, que leva 1 a 3 s quando o adaptador está ligado; tenta de novo a cada ~12 s. A conexão automática do
+            // Android (autoConnect) usa uma busca lenta de economia e chegava a demorar minutos: fica só para depois disso.
+            val rapido = SystemClock.elapsedRealtime() < rapidoAte
+            if (rapido) registrar("Tentativa $tentativas: conexão direta no adaptador $salvo.")
+            else registrar("Aguardando o adaptador $salvo: conecta sozinho assim que ele ligar (sem busca).")
+            runCatching { conectar(bt.getRemoteDevice(salvo), automatico = !rapido, limiteMs = 12_000) }.onFailure { registrar("Erro ao conectar: ${it.message}") }
             return
         }
         // Senão, busca. O Android bloqueia em silêncio quem inicia mais de 5 buscas em 30 s: no mínimo 25 s entre buscas.
@@ -353,8 +357,20 @@ class ObdMonitor private constructor(private val ctx: Context) {
         else -> ""
     }
 
+    /** Quando começou a procurar o adaptador (abertura, Bluetooth ligado, tela acesa): mede quanto a conexão demorou. */
+    private var acordouEm = 0L
+
     private fun definirReal(novo: EstadoObd) {
-        if (novo == EstadoObd.Conectado) { tentativas = 0; desconectouEm = 0L; ultimaRespostaEm = System.currentTimeMillis() }
+        if (novo == EstadoObd.Conectado) {
+            tentativas = 0; desconectouEm = 0L; ultimaRespostaEm = System.currentTimeMillis()
+            if (acordouEm > 0) {
+                val s = (SystemClock.elapsedRealtime() - acordouEm) / 1000
+                acordouEm = 0L
+                registrar("OBD pronto em $s s desde que começou a procurar.")
+                // Envia o registro desta conexão (quanto demorou e por quê), para acompanhar a velocidade.
+                principal.postDelayed({ AnaliseAdaptador.obter(ctx).enviarConexao(registroConexao.toList()) }, 2_000)
+            }
+        }
         estadoReal = novo
         if (!demo) estado = novo
     }
@@ -441,7 +457,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     // ---------- conexão GATT ----------
 
-    private fun conectar(d: BluetoothDevice, automatico: Boolean = false) {
+    private fun conectar(d: BluetoothDevice, automatico: Boolean = false, limiteMs: Long = 30_000) {
         if (estadoReal == EstadoObd.Conectando || estadoReal == EstadoObd.Conectado) return
         definirReal(EstadoObd.Conectando)
         val g = d.connectGatt(ctx, automatico, gattCallback, BluetoothDevice.TRANSPORT_LE)
@@ -449,10 +465,14 @@ class ObdMonitor private constructor(private val ctx: Context) {
         gatt = g
         // Na conexão automática o sistema espera o adaptador o tempo que for: sem vigia.
         if (automatico) return
-        // Vigia: se em 30 s não chegar a conectado, desiste e deixa a próxima tentativa recomeçar do zero.
+        // Vigia: se no limite não chegar a conectado, desiste e deixa a próxima tentativa recomeçar do zero (logo, no modo rápido).
         principal.postDelayed({
-            if (gatt === g && estadoReal == EstadoObd.Conectando) { registrar("Tempo esgotado conectando (30 s) sem resposta do adaptador."); desconectar() }
-        }, 30_000)
+            if (gatt === g && estadoReal == EstadoObd.Conectando) {
+                registrar("Tempo esgotado (${limiteMs / 1000} s): o adaptador não respondeu (desligado ou ainda acordando).")
+                desconectar()
+                principal.removeCallbacks(ciclo); principal.postDelayed(ciclo, 1_000)
+            }
+        }, limiteMs)
     }
 
     // ---------- conexão clássica (SPP) ----------

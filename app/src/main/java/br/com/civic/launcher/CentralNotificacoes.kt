@@ -57,6 +57,8 @@ class CentralNotificacoes private constructor(ctx: Context) {
 
     fun limpar() { itens.clear(); gravar() }
 
+    fun remover(id: Long) { itens.removeAll { it.id == id }; gravar() }
+
     private fun gravar() {
         val arr = JSONArray()
         itens.forEach { arr.put(JSONObject().put("id", it.id).put("data", it.data).put("tipo", it.tipo).put("mensagem", it.mensagem).put("lida", it.lida)) }
