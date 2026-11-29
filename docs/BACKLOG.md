@@ -357,3 +357,7 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - **Abertura garantida pela acessibilidade:** o serviço "Civic Renatin: abrir sempre o launcher" percebe quando a janela de outro launcher aparece (usa só o nome do app) e traz o Civic Renatin para a frente. Abrir o launcher do fabricante pela lista de Apps é respeitado por 10 min. O sistema religa esse serviço quando a central acorda, e ao religar ele também abre o launcher.
   - Processo recriado com a tela acesa depois de mais de 1 min apagada abre o launcher (antes isso só funcionava se o app tivesse ficado vivo).
   - Config. > Ao ligar a multimídia mostra a situação da acessibilidade com o botão para ligar; a Análise geral confere esse item.
+- [x] **Teste guiado perdido + OBD rápido confirmado (29/11/2026):**
+  - O teste guiado de 12:21 capturou sinais (ex.: na lanterna, IDs 039, 091 e 13C mudaram), mas **o relatório não chegou ao banco**: a atualização instalada às 12:24 reiniciou o app e as capturas só existiam na memória.
+  - Agora as capturas e a varredura **ficam gravadas no aparelho** (sobrevivem a atualização e ao desligar do carro) e **vão sozinhas para a nuvem** 20 s depois da última captura.
+  - Confirmado no registro: "OBD pronto em 2 s".

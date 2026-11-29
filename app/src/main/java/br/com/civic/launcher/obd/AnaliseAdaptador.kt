@@ -45,6 +45,44 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
     val capturas = mutableStateMapOf<PassoAnalise, Map<String, List<Set<Int>>>>()
     var enviadoEm by mutableStateOf(0L)
 
+    private val prefs = ctx.getSharedPreferences("analise_adaptador", Context.MODE_PRIVATE)
+    private val principal = android.os.Handler(android.os.Looper.getMainLooper())
+    private val envioAutomatico = Runnable { enviar(automatico = true) }
+
+    init { carregar() }
+
+    /** Guarda a varredura (em disco também) e agenda o envio automático. */
+    fun guardarVarredura(linhas: List<LinhaVarredura>) { varredura = linhas; varreduraEm = System.currentTimeMillis(); salvar() }
+
+    /** Guarda a captura de um passo (em disco também: uma atualização ou o desligar do carro não apagam) e agenda o envio. */
+    fun guardarCaptura(passo: PassoAnalise, resumo: Map<String, List<Set<Int>>>) { capturas[passo] = resumo; salvar() }
+
+    private fun salvar() {
+        runCatching { prefs.edit().putString("relatorio", relatorio().toString()).apply() }
+        // Envio automático 20 s depois da última captura (o dono não precisa lembrar de tocar em Enviar).
+        principal.removeCallbacks(envioAutomatico)
+        principal.postDelayed(envioAutomatico, 20_000)
+    }
+
+    private fun carregar() = runCatching {
+        val j = JSONObject(prefs.getString("relatorio", null) ?: return@runCatching)
+        val v = j.optJSONArray("varredura")
+        if (v != null) varredura = List(v.length()) { i -> v.getJSONObject(i).let { o ->
+            LinhaVarredura(o.optString("codigo"), o.optString("nome"), o.optString("bruto"), if (o.isNull("valor")) null else o.optString("valor"))
+        } }
+        varreduraEm = j.optLong("gerado_em")
+        val c = j.optJSONObject("capturas") ?: return@runCatching
+        for (passo in PassoAnalise.entries) {
+            val o = c.optJSONObject(passo.chave) ?: continue
+            val m = HashMap<String, List<Set<Int>>>()
+            for (id in o.keys()) {
+                val bytes = o.getJSONArray(id)
+                m[id] = List(bytes.length()) { b -> bytes.getJSONArray(b).let { arr -> List(arr.length()) { k -> arr.getInt(k) }.toSet() } }
+            }
+            capturas[passo] = m
+        }
+    }
+
     /** Resume os quadros de uma captura: por ID, os valores distintos de cada byte (no máximo 32 por byte). */
     fun resumir(quadros: Map<String, List<IntArray>>): Map<String, List<Set<Int>>> = quadros.mapValues { (_, lista) ->
         val n = lista.maxOfOrNull { it.size } ?: 0
@@ -90,9 +128,10 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         return j
     }
 
-    fun enviar() {
-        if (varredura.isEmpty() && capturas.isEmpty()) { situacao = "Nada para enviar ainda: rode a varredura ou um passo do teste."; return }
-        situacao = "Enviando relatório para a nuvem…"
+    fun enviar(automatico: Boolean = false) {
+        if (varredura.isEmpty() && capturas.isEmpty()) { if (!automatico) situacao = "Nada para enviar ainda: rode a varredura ou um passo do teste."; return }
+        if (automatico && ocupado) { principal.postDelayed(envioAutomatico, 20_000); return }
+        situacao = if (automatico) "Enviando o relatório sozinho para a nuvem…" else "Enviando relatório para a nuvem…"
         val corpo = JSONObject().put("dispositivo", Nuvem.obter(ctx).token).put("tipo", "analise_adaptador").put("dados", relatorio())
         Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal") { ok ->
             if (ok) enviadoEm = System.currentTimeMillis()
@@ -110,7 +149,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal", aoTerminar)
     }
 
-    fun limpar() { varredura = emptyList(); capturas.clear(); situacao = null; enviadoEm = 0L }
+    fun limpar() { varredura = emptyList(); capturas.clear(); situacao = null; enviadoEm = 0L; prefs.edit().clear().apply(); principal.removeCallbacks(envioAutomatico) }
 
     companion object {
         @Volatile private var instancia: AnaliseAdaptador? = null

@@ -985,13 +985,13 @@ class ObdMonitor private constructor(private val ctx: Context) {
         val msg = runCatching {
             if (tarefa == "varredura") {
                 val linhas = varrer()
-                principal.post { a.varredura = linhas; a.varreduraEm = System.currentTimeMillis() }
+                principal.post { a.guardarVarredura(linhas) }
                 "Varredura concluída: ${linhas.count { it.codigo.startsWith("01") && it.bruto.isNotEmpty() }} PIDs do modo 01 responderam."
             } else {
                 val passo = PassoAnalise.entries.first { it.chave == tarefa }
                 val quadros = escutarCan(5_000)
                 val resumo = a.resumir(quadros)
-                principal.post { a.capturas[passo] = resumo }
+                principal.post { a.guardarCaptura(passo, resumo) }
                 if (quadros.isEmpty()) "Nenhum quadro CAN recebido em \"${passo.rotulo}\": a tomada OBD deste carro pode não passar o CAN de carroceria."
                 else "${passo.rotulo}: ${quadros.values.sumOf { it.size }} quadros de ${quadros.size} IDs."
             }
