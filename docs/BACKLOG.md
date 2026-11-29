@@ -361,3 +361,4 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - O teste guiado de 12:21 capturou sinais (ex.: na lanterna, IDs 039, 091 e 13C mudaram), mas **o relatório não chegou ao banco**: a atualização instalada às 12:24 reiniciou o app e as capturas só existiam na memória.
   - Agora as capturas e a varredura **ficam gravadas no aparelho** (sobrevivem a atualização e ao desligar do carro) e **vão sozinhas para a nuvem** 20 s depois da última captura.
   - Confirmado no registro: "OBD pronto em 2 s".
+- [x] **Alerta falso de alternador (29/11/2026):** o Civic G9 tem carga inteligente: com a bateria cheia e pouco consumo (parado, em marcha lenta), o alternador quase para e a tensão fica em 12,5 a 12,9 V, o que é normal. Rodando, sobe para ~14,1 a 14,3 V (visto na Análise geral). O alerta disparava abaixo de 13,2 V em 30 s; agora só abaixo de 12,3 V (a bateria descarregando de verdade) por 3 min seguidos.
