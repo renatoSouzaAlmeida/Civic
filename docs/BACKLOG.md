@@ -353,3 +353,7 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - seções Hoje / Ontem / Anteriores;
     - cartões com o ícone do app (avisos do Civic com ícone por tipo: vaga, manutenção, combustível, alerta), hora relativa e X para dispensar cada uma;
     - "Limpar todas" no topo e tela "Tudo em dia" quando não há nada.
+- [x] **Launcher na frente ao ligar o carro (29/11/2026):** mesmo como tela inicial padrão, ao ligar o carro aparecia a tela do fabricante. A central fecha os apps ao desligar a chave e, ao ligar, abre a tela dela direto, sem passar pelo "Início". Os registros mostram a central ligada há dias (só dorme) e o app recriado do zero. Correções:
+  - **Abertura garantida pela acessibilidade:** o serviço "Civic Renatin: abrir sempre o launcher" percebe quando a janela de outro launcher aparece (usa só o nome do app) e traz o Civic Renatin para a frente. Abrir o launcher do fabricante pela lista de Apps é respeitado por 10 min. O sistema religa esse serviço quando a central acorda, e ao religar ele também abre o launcher.
+  - Processo recriado com a tela acesa depois de mais de 1 min apagada abre o launcher (antes isso só funcionava se o app tivesse ficado vivo).
+  - Config. > Ao ligar a multimídia mostra a situação da acessibilidade com o botão para ligar; a Análise geral confere esse item.

@@ -10,6 +10,7 @@ private const val SPOTIFY = "com.spotify.music"
 
 fun Context.abrir(pacote: String) {
     val intent = packageManager.getLaunchIntentForPackage(pacote)
+    GuardaInicio.permitir(pacote)
     if (intent != null) startActivity(intent)
     else Toast.makeText(this, "App não instalado: $pacote", Toast.LENGTH_SHORT).show()
 }

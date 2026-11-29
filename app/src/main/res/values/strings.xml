@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="divisor_descricao">Usado só para dividir a tela no modo Direção (mapa de um lado e o painel do carro do outro). Não lê o conteúdo da tela.</string>
+    <string name="divisor_descricao">Abre sempre o Civic Renatin quando a tela do fabricante aparece ao ligar o carro, e divide a tela no modo Direção. Usa só o nome do app que abriu, nunca o conteúdo da tela.</string>
 </resources>

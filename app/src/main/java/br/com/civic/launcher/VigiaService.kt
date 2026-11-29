@@ -62,7 +62,7 @@ class VigiaService : Service() {
     private val tela = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: Intent) {
             when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> apagouEm = System.currentTimeMillis()
+                Intent.ACTION_SCREEN_OFF -> { apagouEm = System.currentTimeMillis(); getSharedPreferences("abertura", MODE_PRIVATE).edit().putLong("apagou_em", apagouEm).apply() }
                 Intent.ACTION_SCREEN_ON -> if (apagouEm > 0 && System.currentTimeMillis() - apagouEm > 60_000L) {
                     Abertura.registrar(this@VigiaService, "multimídia acordou (tela apagada por ${(System.currentTimeMillis() - apagouEm) / 60_000} min)")
                     apagouEm = 0; AbrirLauncher.agendar(this@VigiaService)
@@ -99,6 +99,19 @@ class VigiaService : Service() {
         }.isSuccess
         if (!ok) runCatching { startForeground(ID, n) }
         ativo = true
+        // Processo recriado (a central fecha os apps ao desligar a chave): se a tela apagou há mais de 1 min e agora está acesa,
+        // é o carro sendo ligado: abre o launcher. Se a tela ainda está apagada, guarda a hora para o próximo "tela acesa".
+        if (!telaRegistrada) {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val prefsAb = getSharedPreferences("abertura", MODE_PRIVATE)
+            val apagou = prefsAb.getLong("apagou_em", 0L)
+            if (!pm.isInteractive) apagouEm = System.currentTimeMillis()
+            else if (apagou > 0 && System.currentTimeMillis() - apagou > 60_000L) {
+                prefsAb.edit().putLong("apagou_em", 0L).apply()
+                Abertura.registrar(this, "app recriado com a tela acesa depois de ${(System.currentTimeMillis() - apagou) / 60_000} min apagada")
+                AbrirLauncher.agendar(this)
+            }
+        }
         if (!telaRegistrada) runCatching {
             registerReceiver(tela, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) }); telaRegistrada = true
         }

@@ -5,12 +5,22 @@ import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Serviço de acessibilidade opcional. Só faz uma coisa: pedir ao Android "alternar tela dividida" (ação global) para o modo Direção
- * dividir a tela sozinho. Não lê nem guarda nada do que está na tela. O dono liga em Acessibilidade (Config. > Painel de direção).
+ * Serviço de acessibilidade do Civic Renatin. Faz duas coisas: (1) quando a tela de outro launcher (a do fabricante) aparece,
+ * traz o Civic Renatin para a frente (ver GuardaInicio; só usa o nome do app da janela, nunca o conteúdo); (2) pede ao Android
+ * "alternar tela dividida" para o modo Direção. O dono liga em Acessibilidade (Config. > Ao ligar a multimídia).
  */
 class DivisorTelaService : AccessibilityService() {
-    override fun onServiceConnected() { instancia = this }
-    override fun onAccessibilityEvent(evento: AccessibilityEvent?) {}
+    override fun onServiceConnected() {
+        instancia = this
+        // O sistema religa este serviço quando a central acorda: se a tela já estiver acesa e o launcher não estiver na frente, abre.
+        Abertura.registrar(this, "serviço de acessibilidade conectado")
+        AbrirLauncher.agendar(this)
+    }
+    override fun onAccessibilityEvent(evento: AccessibilityEvent?) {
+        if (evento?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pacote = evento.packageName?.toString() ?: return
+        runCatching { GuardaInicio.janela(this, pacote) }
+    }
     override fun onInterrupt() {}
     override fun onUnbind(intent: Intent?): Boolean { instancia = null; return super.onUnbind(intent) }
 

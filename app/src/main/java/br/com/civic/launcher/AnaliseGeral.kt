@@ -94,10 +94,13 @@ object AnaliseGeral {
             val faltando = listaPerm.filter { !permitido(ctx, it.second) }.map { it.first }
             listaPerm.forEach { perms.put(it.first, permitido(ctx, it.second)) }
             j.put("launcher", JSONObject().put("tela_inicial", home).put("e_tela_inicial", ehHome).put("sobrepor", sobrepor).put("acesso_notificacoes", notifAcesso)
-                .put("sem_otimizacao_bateria", bateria).put("abrir_ao_ligar", Configuracoes.obter(ctx).abrirAoLigar).put("vigia_ativo", VigiaService.ativo)
+                .put("sem_otimizacao_bateria", bateria).put("acessibilidade", DivisorTelaService.ativo()).put("abrir_ao_ligar", Configuracoes.obter(ctx).abrirAoLigar).put("vigia_ativo", VigiaService.ativo)
                 .put("permissoes", perms).put("aberturas", JSONArray(Abertura.eventos.toList())))
             item("Launcher", "Tela inicial padrão", if (ehHome) NivelItem.Ok else NivelItem.Problema,
                 if (ehHome) "Civic Renatin é a tela inicial" else "É \"${Abertura.nomeDoApp(ctx, home)}\": a multimídia não abre o launcher sozinha (Config. > Ao ligar a multimídia)")
+            val acess = DivisorTelaService.ativo()
+            item("Launcher", "Abertura garantida (acessibilidade)", if (acess) NivelItem.Ok else NivelItem.Problema,
+                if (acess) "Ligada: a tela do fabricante é trocada pelo launcher" else "Desligada: ao ligar o carro aparece a tela do fabricante (Config. > Ao ligar a multimídia)")
             item("Launcher", "Sobrepor a outros apps", if (sobrepor) NivelItem.Ok else NivelItem.Problema, if (sobrepor) "Permitido" else "Falta: o app não consegue se abrir sozinho")
             item("Launcher", "Acesso às notificações", if (notifAcesso) NivelItem.Ok else NivelItem.Atencao, if (notifAcesso) "Permitido" else "Falta: sem capa do Spotify e sem notificações da multimídia")
             item("Launcher", "Permissões", if (faltando.isEmpty()) NivelItem.Ok else NivelItem.Atencao, if (faltando.isEmpty()) "Todas concedidas" else "Faltam: ${faltando.joinToString()}")

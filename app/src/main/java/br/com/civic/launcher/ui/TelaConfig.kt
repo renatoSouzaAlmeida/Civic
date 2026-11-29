@@ -194,6 +194,18 @@ fun TelaConfig() {
                     Text("Para abrir sozinho como os launchers da Play Store, escolha o Civic Renatin como tela inicial (Início) do Android.", color = Cores.TextoSuave, fontSize = 13.sp)
                     BotaoPilula("Escolher o Civic Renatin como tela inicial", Icons.Filled.Notifications, Modifier.fillMaxWidth()) { br.com.civic.launcher.Abertura.escolherTelaInicial(ctx) }
                 }
+                var acessOn by remember { mutableStateOf(br.com.civic.launcher.DivisorTelaService.ativo()) }
+                LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2_000); acessOn = br.com.civic.launcher.DivisorTelaService.ativo() } }
+                Text(
+                    "Abertura garantida (acessibilidade): " + if (acessOn) "ligada ✓" else "desligada",
+                    color = if (acessOn) Cores.Ok else Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
+                if (!acessOn) {
+                    Text("Ao ligar o carro a central abre a tela do fabricante direto, sem passar pelo Início. Ligue \"Civic Renatin: abrir sempre o launcher\" em Acessibilidade e o launcher volta para a frente sozinho sempre que a tela do fabricante aparecer.", color = Cores.TextoSuave, fontSize = 13.sp)
+                    BotaoPilula("Abrir Acessibilidade", Icons.Filled.Layers, Modifier.fillMaxWidth()) {
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
                 if (!android.provider.Settings.canDrawOverlays(ctx)) {
                     Text("Falta a permissão \"Sobrepor a outros apps\": sem ela o Android não deixa o launcher se abrir sozinho.", color = Cores.Texto, fontSize = 13.sp)
                     BotaoPilula("Permitir sobrepor a outros apps", Icons.Filled.Layers, Modifier.fillMaxWidth()) {
