@@ -49,6 +49,8 @@ data class Viagem(
     val serie: List<PontoViagem> = emptyList(),
     /** Tempo com o motor ligado e o carro parado (só com OBD). */
     val marchaLentaMs: Long = 0,
+    /** Sinais e dados do carro acumulados na viagem (setas, faróis, cinto, marcha, motor…): JSON de SinaisViagem. */
+    val sinais: String = "",
 ) {
     fun comEvento(em: Long, tipo: String, texto: String): Viagem =
         copy(eventos = (if (eventos.size >= 80) eventos.filterIndexed { i, _ -> i != 1 } else eventos) + EventoViagem(em, tipo, texto))
@@ -120,6 +122,39 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         amostra((velKmh ?: 0).toFloat(), rpm ?: 0, demonstracao, comObd = true)
     }
 
+    // ---------- sinais do carro na viagem (setas, faróis, cinto, marcha…) ----------
+    private var acum: SinaisViagem? = null
+    private var ultimoSinal = 0L
+    private var pDesde = 0L
+    /** Viagem encerrada pelo câmbio em P: não abre outra enquanto não sair do P ou andar. */
+    private var esperaSairDoP = false
+
+    /** Cada leitura do OBD: acumula os sinais na viagem em andamento e encerra a viagem quando a alavanca fica em P. */
+    fun amostraSinais(d: br.com.civic.launcher.obd.DadosObd, demonstracao: Boolean) {
+        val agora = System.currentTimeMillis()
+        val andando = (d.velocidade ?: 0) >= 3
+        if (d.marcha != null && d.marcha != 'P' || andando) esperaSairDoP = false
+        val v = atual ?: run { ultimoSinal = agora; pDesde = 0L; return }
+        val a = acum ?: SinaisViagem.de(v.sinais.ifEmpty { null }).also { acum = it }
+        val dt = if (ultimoSinal == 0L) 0L else (agora - ultimoSinal).coerceIn(0, 5_000)
+        ultimoSinal = agora
+        val eventos = a.amostra(d, dt, agora, andando, (d.rpm ?: 0) > 400)
+        var nova = v.copy(sinais = a.estado())
+        eventos.forEach { e -> nova = nova.comEvento(agora, e.tipo, e.texto) }
+        atual = nova
+        // Câmbio em P por 15 s com o carro parado: estacionou. Marca a vaga, encerra a viagem e manda tudo para o banco.
+        if (d.marcha == 'P' && !andando && !demonstracao) {
+            if (pDesde == 0L) pDesde = agora
+            if (agora - pDesde >= 15_000) {
+                pDesde = 0L
+                atual = atual?.comEvento(agora, "marcha_p", "Câmbio em P")
+                esperaSairDoP = true
+                runCatching { LocalEstacionamento.obter(ctx).estacionar(manual = false, rapido = false) }
+                finalizar()
+            }
+        } else pDesde = 0L
+    }
+
     /** A segurança avisa frenagem/aceleração brusca; entra na nota da viagem em andamento. */
     fun frenagemBrusca(detalhe: String = "") { val t = System.currentTimeMillis(); atual = atual?.let { it.copy(frenagens = it.frenagens + 1).comEvento(t, "frenagem", "Frenagem brusca" + if (detalhe.isNotEmpty()) " ($detalhe)" else "") }; salvarAtual() }
     fun aceleracaoBrusca(detalhe: String = "") { val t = System.currentTimeMillis(); atual = atual?.let { it.copy(aceleracoes = it.aceleracoes + 1).comEvento(t, "aceleracao", "Aceleração brusca" + if (detalhe.isNotEmpty()) " ($detalhe)" else "") }; salvarAtual() }
@@ -142,6 +177,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (v != null && v.demonstracao != demonstracao) { finalizar(); v = null }
         if (v == null) {
             if (!andando && !ligado) { AlertasMotor.obter(ctx).definirExterna(TipoAlerta.Velocidade, null); return }
+            if (esperaSairDoP && !andando) return
             val p = runCatching { LocalEstacionamento.obter(ctx).posicaoRecente() }.getOrNull()
             v = Viagem(inicio = agora, fim = agora, demonstracao = demonstracao, latIni = p?.latitude, lonIni = p?.longitude)
                 .comEvento(agora, "partida", if (ligado) "Partida (motor ligado)" else "Partida (carro começou a andar)")
@@ -200,8 +236,9 @@ class ComputadorBordo private constructor(private val ctx: Context) {
 
     /** Encerra a viagem atual (automático após 5 min parado/desligado, ou pelo botão). */
     fun finalizar(simulacao: Boolean = false) {
-        val v0 = atual ?: return
+        val v0 = (atual ?: return).let { v -> acum?.let { v.copy(sinais = it.resultado().toString()) } ?: v.copy(sinais = SinaisViagem.de(v.sinais.ifEmpty { null }).resultado().toString()) }
         atual = null
+        acum = null; ultimoSinal = 0L
         prefs.edit().remove("atual").apply()
         if (v0.distanciaKm < 0.1 && !simulacao) return // manobra na garagem não vira viagem
         val p = runCatching { LocalEstacionamento.obter(ctx).posicaoRecente() }.getOrNull()
@@ -232,6 +269,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
             v.nota?.let { o.put("nota", it) }
             if (v.serie.isNotEmpty()) o.put("serie", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
             if (v.comObd) o.put("marcha_lenta_s", v.marchaLentaMs / 1000)
+            runCatching { JSONObject(v.sinais) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("sinais", it) }
             if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto)) } })
             v.latIni?.let { o.put("lat_ini", it) }; v.lonIni?.let { o.put("lon_ini", it) }
             v.latFim?.let { o.put("lat_fim", it) }; v.lonFim?.let { o.put("lon_fim", it) }
@@ -257,7 +295,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         val nuvem = Nuvem.obter(ctx)
         // Mesmos campos em todas as linhas (nulos quando faltam), senão o banco recusa o lote com erro 400.
         val campos = listOf("inicio", "fim", "distancia_km", "duracao_s", "em_movimento_s", "vel_media", "vel_max", "frenagens", "aceleracoes", "excessos", "excesso_max_kmh", "excesso_s",
-            "fonte", "simulado", "versao_app", "rpm_max", "rpm_alto", "consumo_km_l", "nota", "lat_ini", "lon_ini", "lat_fim", "lon_fim", "endereco_ini", "endereco_fim", "eventos", "serie", "marcha_lenta_s")
+            "fonte", "simulado", "versao_app", "rpm_max", "rpm_alto", "consumo_km_l", "nota", "lat_ini", "lon_ini", "lat_fim", "lon_fim", "endereco_ini", "endereco_fim", "eventos", "serie", "marcha_lenta_s", "sinais")
         val lote = JSONArray(); for (i in 0 until fila.length()) lote.put(JSONObject(fila.getJSONObject(i).toString()).put("dispositivo", nuvem.token).also { o -> campos.forEach { k -> if (!o.has(k)) o.put(k, JSONObject.NULL) } })
         val n = fila.length()
         enviando = true
@@ -319,7 +357,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         .put("exm", v.excessoMaxKmh).put("exs", v.excessoMs)
         .put("fren", v.frenagens).put("acel", v.aceleracoes).put("exc", v.excessos).put("rpma", v.rpmAlto)
         .put("ck", v.consKm).put("cl", v.consLitros).put("obd", v.comObd)
-        .put("ml", v.marchaLentaMs)
+        .put("ml", v.marchaLentaMs).put("sn", v.sinais)
         .put("sr", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
         .put("ev", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("t", e.em).put("k", e.tipo).put("x", e.texto)) } })
         .apply { v.latIni?.let { put("lai", it) }; v.lonIni?.let { put("loi", it) }; v.latFim?.let { put("laf", it) }; v.lonFim?.let { put("lof", it) } }
@@ -332,6 +370,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         o.optJSONArray("ev")?.let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { EventoViagem(it.getLong("t"), it.getString("k"), it.getString("x")) } } } ?: emptyList(),
         o.optJSONArray("sr")?.let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { p -> PontoViagem(p.getInt(0), p.getInt(1), p.getInt(2), p.getInt(3), p.getInt(4), p.getInt(5)) } } } ?: emptyList(),
         o.optLong("ml", 0L),
+        o.optString("sn", ""),
     )
 
     companion object {

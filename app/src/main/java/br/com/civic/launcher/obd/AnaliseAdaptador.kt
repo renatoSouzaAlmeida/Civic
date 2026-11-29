@@ -49,13 +49,25 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
     private val principal = android.os.Handler(android.os.Looper.getMainLooper())
     private val envioAutomatico = Runnable { enviar(automatico = true) }
 
-    init { carregar() }
+    /** Sinais aprendidos do teste guiado (seta, farol, cinto, marcha…), já em uso pelo leitor. */
+    var aprendidos by mutableStateOf<Map<SinalCan, RegraCan>>(emptyMap())
+        private set
+
+    init { carregar(); aprender() }
 
     /** Guarda a varredura (em disco também) e agenda o envio automático. */
     fun guardarVarredura(linhas: List<LinhaVarredura>) { varredura = linhas; varreduraEm = System.currentTimeMillis(); salvar() }
 
     /** Guarda a captura de um passo (em disco também: uma atualização ou o desligar do carro não apagam) e agenda o envio. */
-    fun guardarCaptura(passo: PassoAnalise, resumo: Map<String, List<Set<Int>>>) { capturas[passo] = resumo; salvar() }
+    fun guardarCaptura(passo: PassoAnalise, resumo: Map<String, List<Set<Int>>>) { capturas[passo] = resumo; aprender(); salvar() }
+
+
+    /** Refaz o aprendizado com as capturas atuais e passa as regras para o leitor do OBD. */
+    fun aprender() {
+        val novas = runCatching { AprendizadoCan.aprender(capturas.toMap()) }.getOrDefault(emptyMap())
+        aprendidos = novas
+        if (novas.isNotEmpty()) MapaCan.obter(ctx).definirTodas(novas)
+    }
 
     private fun salvar() {
         runCatching { prefs.edit().putString("relatorio", relatorio().toString()).apply() }
@@ -124,6 +136,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         }
         j.put("capturas", cap)
         j.put("registro_conexao", JSONArray(ObdMonitor.obter(ctx).registroConexao.toList()))
+        j.put("sinais_aprendidos", JSONObject().apply { aprendidos.forEach { (s, r) -> put(s.name, r.texto) } })
         j.put("diferencas", JSONObject().apply { PassoAnalise.entries.drop(1).forEach { p -> if (capturas[p] != null) put(p.chave, JSONArray(diferencas(p))) } })
         return j
     }

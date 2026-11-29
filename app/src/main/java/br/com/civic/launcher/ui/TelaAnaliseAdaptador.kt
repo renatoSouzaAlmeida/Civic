@@ -58,6 +58,24 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
             }
         }
 
+        Secao("Sinais aprendidos (usados nas viagens)") {
+            Text("Calculado sozinho a cada passo capturado, comparando com a Base e com os outros passos. Os sinais encontrados passam a ser lidos durante as viagens e vão para o histórico.", color = Cores.TextoSuave, fontSize = 15.sp)
+            val todos = listOf(
+                br.com.civic.launcher.obd.SinalCan.SetaEsquerda, br.com.civic.launcher.obd.SinalCan.SetaDireita, br.com.civic.launcher.obd.SinalCan.Farolete,
+                br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Freio,
+                br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
+                br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD,
+            )
+            todos.forEach { s ->
+                val r = a.aprendidos[s]
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (r != null) "✓" else "–", color = if (r != null) Cores.Ok else Cores.TextoSuave, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(20.dp))
+                    Text(s.rotulo, color = Cores.Texto, fontSize = 15.sp, modifier = Modifier.width(140.dp))
+                    Text(r?.texto ?: "não identificado (refaça o passo)", color = if (r != null) Cores.Texto else Cores.TextoSuave, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+
         Secao("2. Teste guiado (setas, faróis, marcha…)") {
             Text("Comece pela Base (tudo desligado, em P). Depois, em cada passo, faça o que ele pede e toque: o app escuta o CAN por 5 s e mostra os bytes que mudaram em relação à base. Ao terminar, envie o relatório.", color = Cores.TextoSuave, fontSize = 15.sp)
             PassoAnalise.entries.chunked(3).forEach { linha ->

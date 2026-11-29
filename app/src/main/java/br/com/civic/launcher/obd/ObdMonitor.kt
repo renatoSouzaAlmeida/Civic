@@ -68,6 +68,13 @@ data class DadosObd(
     val alerta: Boolean? = null,
     val setaEsquerda: Boolean? = null,
     val setaDireita: Boolean? = null,
+    /** Aprendidos pelo teste guiado (rede CAN do carro). Nulo = desconhecido. */
+    val farolAlto: Boolean? = null,
+    val freio: Boolean? = null,
+    val cinto: Boolean? = null,
+    val porta: Boolean? = null,
+    /** Posição da alavanca: 'P', 'R', 'N' ou 'D'. */
+    val marcha: Char? = null,
 )
 
 class DispositivoBle(val nome: String, val endereco: String)
@@ -91,6 +98,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             dadosAtuais = novo
             alertas.avaliar(novo, demonstracao = demo)
             br.com.civic.launcher.ComputadorBordo.obter(ctx).amostraObd(novo.velocidade, novo.rpm, demonstracao = demo, consumoInstantaneo = novo.consumoInstantaneo, acelerador = novo.acelerador, tempMotorC = novo.tempMotor)
+            br.com.civic.launcher.ComputadorBordo.obter(ctx).amostraSinais(novo, demonstracao = demo)
             if (!demo) HistoricoFalhas.obter(ctx).registrar(novo.codigos, novo.codigosPendentes)
             SaudeBateria.obter(ctx).amostra(novo.tensao, novo.rpm, demonstracao = demo)
             CorrecaoCombustivel.obter(ctx).amostra(novo, demonstracao = demo)
@@ -777,7 +785,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 lerTensao()?.let { d = d.copy(tensao = it) }
             }
             if (ciclo % 60 == 0) d = lerFalhas(d)
-            if (ciclo % 8 == 4) {
+            // Sinais do carro (aprendidos no teste guiado): a cada 3 voltas, para pegar setas e trocas de marcha.
+            if (ciclo % 3 == 1) {
                 val regras = MapaCan.obter(ctx).regras
                 if (regras.isNotEmpty()) d = aplicarCan(d, regras)
             }
@@ -1052,14 +1061,19 @@ class ObdMonitor private constructor(private val ctx: Context) {
     }
 
     /** Liga o modo monitor (ATMA) por [ms] e devolve os quadros recebidos, agrupados por ID de 11 bits. */
-    private fun escutarCan(ms: Long): Map<String, List<IntArray>> {
+    private fun escutarCan(ms: Long, onze: Boolean = true, nativo: Boolean = true): Map<String, List<IntArray>> {
         // O protocolo do carro (ex.: A7 = CAN 29 bits a 500k no Honda) é guardado para voltar a ele no fim.
         val dpn = enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0"
         enviar("ATH1", 2_000); enviar("ATCAF0", 2_000)
         val quadros = HashMap<String, MutableList<IntArray>>()
         // O diagnóstico do Honda é em 29 bits, mas o tráfego do próprio carro (marcha, rodas, painel) costuma ser em 11 bits
         // a 500k, e o ELM327 só mostra no monitor os quadros do protocolo escolhido: escuta nos dois.
-        for ((protocolo, tempo) in listOf("6" to ms * 6 / 10, dpn to ms * 4 / 10)) {
+        val fases = when {
+            onze && nativo -> listOf("6" to ms * 6 / 10, dpn to ms * 4 / 10)
+            onze -> listOf("6" to ms)
+            else -> listOf(dpn to ms)
+        }
+        for ((protocolo, tempo) in fases) {
             enviar("ATSP$protocolo", 2_000)
             escrever("ATMA")
             Thread.sleep(tempo)
@@ -1081,12 +1095,26 @@ class ObdMonitor private constructor(private val ctx: Context) {
     }
 
     private fun aplicarCan(d: DadosObd, regras: Map<SinalCan, RegraCan>): DadosObd {
-        val quadros = escutarCan(600)
-        fun ativo(s: SinalCan): Boolean? = regras[s]?.let { r -> quadros[r.id]?.any { r.ativo(it) } }
+        // Escuta só no formato das mensagens que as regras usam (11 bits = 3 dígitos; 29 bits = 8 dígitos).
+        val quadros = escutarCan(1_000, onze = regras.values.any { it.id.length == 3 }, nativo = regras.values.any { it.id.length == 8 })
+        // Sem nenhum quadro, a escuta falhou: desconhecido. Com quadros, ID ausente = sinal desligado.
+        fun ativo(s: SinalCan): Boolean? = regras[s]?.let { r -> if (quadros.isEmpty()) null else quadros[r.id]?.any { r.ativo(it) } ?: false }
+        val esq = ativo(SinalCan.SetaEsquerda); val dir = ativo(SinalCan.SetaDireita)
+        val marcha = when {
+            regras.keys.none { it.name.startsWith("Marcha") } || quadros.isEmpty() -> d.marcha
+            ativo(SinalCan.MarchaR) == true -> 'R'
+            ativo(SinalCan.MarchaN) == true -> 'N'
+            ativo(SinalCan.MarchaD) == true -> 'D'
+            ativo(SinalCan.MarchaP) == true -> 'P'
+            else -> null
+        }
         return d.copy(
             farol = ativo(SinalCan.Farol) ?: d.farol, farolete = ativo(SinalCan.Farolete) ?: d.farolete,
-            setaEsquerda = ativo(SinalCan.SetaEsquerda) ?: d.setaEsquerda, setaDireita = ativo(SinalCan.SetaDireita) ?: d.setaDireita,
-            alerta = ativo(SinalCan.Alerta) ?: d.alerta, pilotoAutomatico = ativo(SinalCan.Piloto) ?: d.pilotoAutomatico,
+            setaEsquerda = esq ?: d.setaEsquerda, setaDireita = dir ?: d.setaDireita,
+            alerta = ativo(SinalCan.Alerta) ?: (if (esq != null && dir != null) esq && dir else d.alerta),
+            pilotoAutomatico = ativo(SinalCan.Piloto) ?: d.pilotoAutomatico,
+            farolAlto = ativo(SinalCan.FarolAlto) ?: d.farolAlto, freio = ativo(SinalCan.Freio) ?: d.freio,
+            cinto = ativo(SinalCan.Cinto) ?: d.cinto, porta = ativo(SinalCan.Porta) ?: d.porta, marcha = marcha,
         )
     }
 

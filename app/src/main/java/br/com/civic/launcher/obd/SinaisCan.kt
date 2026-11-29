@@ -10,11 +10,15 @@ import org.json.JSONObject
 enum class SinalCan(val rotulo: String) {
     Farol("Farol"), Farolete("Farolete"), SetaEsquerda("Seta esquerda"), SetaDireita("Seta direita"),
     Alerta("Pisca-alerta"), Piloto("Piloto automático"),
+    FarolAlto("Farol alto"), Freio("Freio"), Cinto("Cinto"), Porta("Porta"),
+    MarchaP("Marcha P"), MarchaR("Marcha R"), MarchaN("Marcha N"), MarchaD("Marcha D"),
 }
 
 /** Um sinal vale "aceso" quando `(byte[posicao] and mascara) == valor` no quadro de [id]. */
 data class RegraCan(val id: String, val posicao: Int, val mascara: Int, val valor: Int) {
-    fun ativo(quadro: IntArray) = quadro.size > posicao && (quadro[posicao] and mascara) == valor
+    /** Máscara 0 = regra de presença: o sinal está ativo quando esse ID aparece na rede. */
+    fun ativo(quadro: IntArray) = mascara == 0 || (quadro.size > posicao && (quadro[posicao] and mascara) == valor)
+    val texto: String get() = if (mascara == 0) "ID $id presente" else "ID $id · byte $posicao · máscara %02X = %02X".format(mascara, valor)
 }
 
 /** Bits que ficaram sempre iguais com a luz apagada, sempre iguais com ela acesa, e diferentes entre as duas capturas. */
@@ -53,6 +57,7 @@ class MapaCan private constructor(ctx: Context) {
         private set
 
     fun definir(sinal: SinalCan, regra: RegraCan) { regras = regras + (sinal to regra); gravar() }
+    fun definirTodas(novas: Map<SinalCan, RegraCan>) { regras = regras + novas; gravar() }
     fun remover(sinal: SinalCan) { regras = regras - sinal; gravar() }
 
     private fun gravar() {

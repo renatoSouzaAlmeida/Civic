@@ -1,0 +1,4 @@
+-- Sinais e dados do carro por viagem (vindos do OBD e dos sinais aprendidos no teste guiado):
+-- setas por lado, pisca-alerta, faróis, cinto do motorista, porta, freio, tempo em cada marcha, ré, motor e códigos de falha.
+alter table public.civic_viagens add column if not exists sinais jsonb;
+comment on column public.civic_viagens.sinais is 'Sinais do carro na viagem (JSON): setas_esquerda, setas_direita, pisca_alerta_vezes, pisca_alerta_s, farol_baixo_s, farol_alto_s, farol_alto_vezes, lanterna_s, andando_sem_farol_s, sem_cinto_s, porta_aberta_andando, freadas, freio_s, marcha_p_s/r/n/d, re_vezes, trocas_marcha, temp_motor_max/min, temp_admissao_max, tensao_min_ligado, tensao_max, tanque_inicio_pct, tanque_fim_pct, carga_media_pct, acelerador_medio_pct, acelerador_max_pct, stft_medio, ltft_medio, map_max_kpa, codigos_falha, luz_injecao, disponiveis (sinais que o carro informou). Viagem encerrada pelo câmbio em P tem o evento marcha_p.';

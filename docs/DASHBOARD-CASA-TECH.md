@@ -137,3 +137,15 @@ select '<ID_DO_USUARIO>', token from public.civic_dispositivos where nome = 'Civ
 
 Regerar (dados sempre recentes, já com os campos de saúde do motor): `select public.civic_simular_completo(30);` — apagar: `delete from public.civic_dispositivos where nome = 'Civic (simulado)';`.
 O script está em `supabase/simulacao.sql`. O veículo simulado aparece em `civic_veiculos` com o nome "Civic (simulado)", separado do carro real.
+
+## Sinais do carro por viagem (civic_viagens.sinais, desde 29/11/2026)
+Cada viagem traz `sinais` (JSON) com o que o OBD e os sinais aprendidos no teste guiado informaram:
+- **Setas e pisca-alerta:** `setas_esquerda`, `setas_direita` (vezes), `pisca_alerta_vezes`, `pisca_alerta_s`.
+- **Faróis:** `farol_baixo_s`, `farol_alto_s`, `farol_alto_vezes`, `lanterna_s`, `andando_sem_farol_s`.
+- **Segurança:** `sem_cinto_s` (motorista andando sem cinto), `porta_aberta_andando`.
+- **Freio e câmbio:** `freadas`, `freio_s`, `marcha_p_s`, `marcha_r_s`, `marcha_n_s`, `marcha_d_s`, `re_vezes`, `trocas_marcha`.
+- **Motor:** `temp_motor_max`/`temp_motor_min`, `temp_admissao_max`, `tensao_min_ligado`, `tensao_max`, `tanque_inicio_pct`/`tanque_fim_pct`, `carga_media_pct`, `acelerador_medio_pct`/`acelerador_max_pct`, `stft_medio`, `ltft_medio`, `map_max_kpa`, `codigos_falha`, `luz_injecao`.
+- `disponiveis`: lista dos sinais que o carro informou nessa viagem (o que não estiver nela não foi medido).
+- Viagem encerrada pelo câmbio em P tem o evento `marcha_p` em `eventos`.
+
+Sugestão de tela: no detalhe da viagem, um cartão "Sinais do carro" com setas por lado, tempo de farol, tempo sem cinto e tempo em cada marcha.
