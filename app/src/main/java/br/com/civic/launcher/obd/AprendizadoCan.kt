@@ -34,21 +34,56 @@ object AprendizadoCan {
 
     private fun ehDiagnostico(id: String) = id.length == 8 && id.startsWith("18DA")
 
-    /** Devolve a melhor regra encontrada para cada sinal (só os que deu para identificar com segurança). */
-    fun aprender(capturas: Map<PassoAnalise, Map<String, List<Set<Int>>>>): Map<SinalCan, RegraCan> {
-        if (capturas[PassoAnalise.Base].isNullOrEmpty()) return emptyMap()
+    /**
+     * Marcha em que um passo foi de fato capturado, pela mensagem 0x188 do câmbio deste Civic (análises de 29 e 30/11):
+     * byte 2 com o bit 80 = D; byte 0 com o bit 04 = R; senão P ou N. Null = a captura não tem essa mensagem.
+     */
+    fun marchaDoPasso(cap: Map<String, List<Set<Int>>>?): Char? {
+        val m = cap?.get("188") ?: return null
+        val b0 = m.getOrNull(0).orEmpty(); val b2 = m.getOrNull(2).orEmpty()
+        return when {
+            b2.isNotEmpty() && b2.all { it and 0x80 != 0 } -> 'D'
+            b0.isNotEmpty() && b0.all { it and 0x04 != 0 } -> 'R'
+            else -> 'P' // P ou N (as duas ficam iguais nessa mensagem)
+        }
+    }
+
+    fun marchaEsperada(p: PassoAnalise): Char = when (p) { PassoAnalise.MarchaR -> 'R'; PassoAnalise.MarchaD -> 'D'; else -> 'P' }
+
+    /** Passos feitos numa marcha diferente da pedida (ex.: o passo do cinto feito em D). */
+    fun foraDaMarcha(capturas: Map<PassoAnalise, Map<String, List<Set<Int>>>>): Map<PassoAnalise, Char> =
+        capturas.mapNotNull { (p, c) -> marchaDoPasso(c)?.takeIf { it != marchaEsperada(p) }?.let { p to it } }.toMap()
+
+    /**
+     * Devolve a melhor regra encontrada para cada sinal (só os que deu para identificar com segurança). Cada passo é
+     * comparado só com passos feitos na mesma marcha (um passo feito em D por engano não confunde o resto: ele é comparado
+     * com os outros passos em D). Capturas vazias são ignoradas.
+     */
+    fun aprender(capturasTodas: Map<PassoAnalise, Map<String, List<Set<Int>>>>): Map<SinalCan, RegraCan> {
+        val capturas = capturasTodas.filterValues { it.isNotEmpty() }
+        if (capturas.isEmpty()) return emptyMap()
+        fun grupo(p: PassoAnalise) = marchaDoPasso(capturas[p]) ?: marchaEsperada(p)
         val saida = LinkedHashMap<SinalCan, RegraCan>()
         for (spec in specs) {
-            if (spec.principais.any { capturas[it] == null }) continue
-            val inativos = capturas.filterKeys { if (spec.contra != null) it in spec.contra else it !in spec.relacionados }.values.filter { it.isNotEmpty() }
-            if (inativos.isEmpty()) continue
-            regra(spec, capturas, inativos)?.let { saida[spec.sinal] = it }
+            val marchas = setOf(SinalCan.MarchaP, SinalCan.MarchaR, SinalCan.MarchaD, SinalCan.MarchaN)
+            val (principais, inativos) = if (spec.sinal in marchas && spec.sinal != SinalCan.MarchaN) {
+                // Marchas: todos os passos feitos naquela marcha contra todos os feitos nas outras.
+                val alvo = when (spec.sinal) { SinalCan.MarchaR -> 'R'; SinalCan.MarchaD -> 'D'; else -> 'P' }
+                capturas.filterKeys { grupo(it) == alvo }.values.toList() to capturas.filterKeys { grupo(it) != alvo }.values.toList()
+            } else {
+                val prin = spec.principais.filter { capturas[it] != null }
+                if (prin.isEmpty()) continue
+                val g = grupo(prin.first())
+                prin.filter { grupo(it) == g }.mapNotNull { capturas[it] } to
+                    capturas.filterKeys { k -> grupo(k) == g && (if (spec.contra != null) k in spec.contra else k !in spec.relacionados) }.values.toList()
+            }
+            if (principais.isEmpty() || inativos.isEmpty()) continue
+            regra(spec, principais, inativos)?.let { saida[spec.sinal] = it }
         }
         return saida
     }
 
-    private fun regra(spec: Spec, capturas: Map<PassoAnalise, Map<String, List<Set<Int>>>>, inativos: List<Map<String, List<Set<Int>>>>): RegraCan? {
-        val principais = spec.principais.map { capturas.getValue(it) }
+    private fun regra(spec: Spec, principais: List<Map<String, List<Set<Int>>>>, inativos: List<Map<String, List<Set<Int>>>>): RegraCan? {
         val ids = principais.map { it.keys }.reduce { a, b -> a intersect b }.filterNot { ehDiagnostico(it) }
         val achados = ArrayList<Pair<RegraCan, Int>>() // regra e "custo" (bits usados)
         for (id in ids) {

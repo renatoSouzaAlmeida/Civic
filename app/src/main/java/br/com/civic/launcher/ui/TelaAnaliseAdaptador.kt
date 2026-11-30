@@ -98,6 +98,8 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
         Secao("Sinais aprendidos: confira ao vivo") {
             Text("Com o carro parado e o motor ligado, mexa em cada comando (seta, farol, alavanca…) e veja se o indicador acende só quando deve. Toque em Confere ou Errado. Só os sinais conferidos vão para o histórico das viagens e encerram a viagem em P/N.", color = Cores.TextoSuave, fontSize = 15.sp)
             val mapa = remember { br.com.civic.launcher.obd.MapaCan.obter(ctx) }
+            var testando by remember { mutableStateOf<br.com.civic.launcher.obd.SinalCan?>(null) }
+            testando?.let { alvo -> TesteSinalAoVivo(obd, alvo, todosSinaisTeste) { ok -> if (ok != null) { mapa.conferir(alvo, ok); a.enviar(automatico = true) }; testando = null } }
             // Enquanto esta tela está aberta, o leitor também lê os sinais ainda não conferidos (com o carro parado).
             DisposableEffect(Unit) { obd.leituraAoVivo = true; onDispose { obd.leituraAoVivo = false } }
             // Avaliação feita na análise do teste de 30/11 (só vale se a regra ainda for a mesma).
@@ -159,6 +161,7 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                         )
                     }
                     if (r != null) {
+                        BotaoPilula("Testar", Icons.Filled.Hearing) { testando = s }
                         Opcao("Confere", conferido, Modifier.width(110.dp)) { mapa.conferir(s, true); a.enviar(automatico = true) }
                         Opcao("Errado", false, Modifier.width(100.dp)) { mapa.conferir(s, false); a.enviar(automatico = true) }
                     }
@@ -171,12 +174,27 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
             PassoAnalise.entries.chunked(3).forEach { linha ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     linha.forEach { p ->
-                        val feito = a.capturas[p] != null
-                        Opcao((if (feito) "✓ " else "") + p.rotulo, passoAberto == p, Modifier.weight(1f)) { passoAberto = p }
+                        val cap = a.capturas[p]
+                        val fora = br.com.civic.launcher.obd.AprendizadoCan.marchaDoPasso(cap)?.takeIf { it != br.com.civic.launcher.obd.AprendizadoCan.marchaEsperada(p) }
+                        val rotulo = when {
+                            cap == null -> p.rotulo
+                            cap.isEmpty() -> "⚠ " + p.rotulo + " (vazio)"
+                            fora != null -> "✓ " + p.rotulo + " (em $fora)"
+                            else -> "✓ " + p.rotulo
+                        }
+                        Opcao(rotulo, passoAberto == p, Modifier.weight(1f)) { passoAberto = p }
                     }
                     repeat(3 - linha.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            val foraDaMarcha = br.com.civic.launcher.obd.AprendizadoCan.foraDaMarcha(a.capturas.toMap())
+            val vazios = a.capturas.filterValues { it.isEmpty() }.keys
+            if (foraDaMarcha.isNotEmpty()) Text(
+                "Feitos em outra marcha: " + foraDaMarcha.entries.joinToString { "${it.key.rotulo} (em ${it.value})" } +
+                    ". Não precisa refazer: o app compara cada um só com os passos feitos na mesma marcha.",
+                color = Cores.Destaque, fontSize = 14.sp,
+            )
+            if (vazios.isNotEmpty()) Text("Capturas vazias (refaça só estes): " + vazios.joinToString { it.rotulo } + ".", color = Cores.Amarelo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             passoAberto?.let { p ->
                 Text(p.instrucao, color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 BotaoPilula(if (a.ocupado) "Aguarde…" else "Capturar \"${p.rotulo}\" (~15 s)", Icons.Filled.Hearing, Modifier.fillMaxWidth()) { obd.pedirAnalise(p.chave) }
@@ -196,4 +214,141 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
         }
     }
     }
+}
+
+
+/** Sinais da conferência ao vivo, na ordem da tela. */
+internal val todosSinaisTeste = listOf(
+    br.com.civic.launcher.obd.SinalCan.SetaEsquerda, br.com.civic.launcher.obd.SinalCan.SetaDireita, br.com.civic.launcher.obd.SinalCan.Farolete,
+    br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Freio,
+    br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
+    br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD,
+    br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto,
+)
+
+/** Estado de um sinal na leitura atual (null = sem leitura). */
+internal fun estadoSinal(d: br.com.civic.launcher.obd.DadosObd, s: br.com.civic.launcher.obd.SinalCan): Boolean? = when (s) {
+    br.com.civic.launcher.obd.SinalCan.SetaEsquerda -> d.setaEsquerda
+    br.com.civic.launcher.obd.SinalCan.SetaDireita -> d.setaDireita
+    br.com.civic.launcher.obd.SinalCan.Farolete -> d.farolete
+    br.com.civic.launcher.obd.SinalCan.Farol -> d.farol
+    br.com.civic.launcher.obd.SinalCan.FarolAlto -> d.farolAlto
+    br.com.civic.launcher.obd.SinalCan.Freio -> d.freio
+    br.com.civic.launcher.obd.SinalCan.Porta -> d.porta
+    br.com.civic.launcher.obd.SinalCan.Cinto -> d.cinto
+    br.com.civic.launcher.obd.SinalCan.MarchaP -> d.marcha?.let { it == 'P' }
+    br.com.civic.launcher.obd.SinalCan.MarchaR -> d.marcha?.let { it == 'R' }
+    br.com.civic.launcher.obd.SinalCan.MarchaN -> d.marcha?.let { it == 'N' }
+    br.com.civic.launcher.obd.SinalCan.MarchaD -> d.marcha?.let { it == 'D' }
+    br.com.civic.launcher.obd.SinalCan.ArCondicionado -> d.arCondicionado
+    br.com.civic.launcher.obd.SinalCan.Piloto -> d.pilotoAutomatico
+    br.com.civic.launcher.obd.SinalCan.Alerta -> d.alerta
+}
+
+private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (s) {
+    br.com.civic.launcher.obd.SinalCan.SetaEsquerda -> "Ligue a seta para a ESQUERDA"
+    br.com.civic.launcher.obd.SinalCan.SetaDireita -> "Ligue a seta para a DIREITA"
+    br.com.civic.launcher.obd.SinalCan.Farolete -> "Ligue a LANTERNA (só a lanterna)"
+    br.com.civic.launcher.obd.SinalCan.Farol -> "Ligue o FAROL BAIXO"
+    br.com.civic.launcher.obd.SinalCan.FarolAlto -> "Ligue o FAROL ALTO"
+    br.com.civic.launcher.obd.SinalCan.Freio -> "PISE no freio e segure"
+    br.com.civic.launcher.obd.SinalCan.Porta -> "ABRA a porta do motorista"
+    br.com.civic.launcher.obd.SinalCan.Cinto -> "AFIVELE o cinto do motorista"
+    br.com.civic.launcher.obd.SinalCan.MarchaP -> "Com o pé no freio, coloque em P"
+    br.com.civic.launcher.obd.SinalCan.MarchaR -> "Com o pé no freio, coloque em R"
+    br.com.civic.launcher.obd.SinalCan.MarchaN -> "Com o pé no freio, coloque em N"
+    br.com.civic.launcher.obd.SinalCan.MarchaD -> "Com o pé no freio, coloque em D"
+    br.com.civic.launcher.obd.SinalCan.ArCondicionado -> "Ligue o AR-CONDICIONADO (luz do A/C acesa)"
+    br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte o botão do PILOTO AUTOMÁTICO (luz CRUISE acesa)"
+    br.com.civic.launcher.obd.SinalCan.Alerta -> "Ligue o PISCA-ALERTA"
+}
+
+private fun comandoDesligar(s: br.com.civic.launcher.obd.SinalCan): String = when (s) {
+    br.com.civic.launcher.obd.SinalCan.Freio -> "Tire o pé do freio"
+    br.com.civic.launcher.obd.SinalCan.Porta -> "Feche a porta"
+    br.com.civic.launcher.obd.SinalCan.Cinto -> "Desafivele o cinto"
+    br.com.civic.launcher.obd.SinalCan.MarchaP -> "Com o pé no freio, coloque em D"
+    br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD -> "Volte para P"
+    br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte de novo o botão do piloto automático (luz apagada)"
+    else -> "Desligue de novo"
+}
+
+/**
+ * Teste guiado de um sinal: o app manda fazer o comando, espera o sinal acender (até 25 s), manda desfazer e espera
+ * apagar. Se acender e apagar certo, sem outro sinal mudar junto, diz que está certo e marca "Confere"; senão, mostra o
+ * que aconteceu e deixa marcar "Errado". [aoTerminar] recebe true (certo), false (errado) ou null (cancelado).
+ */
+@Composable
+private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.SinalCan, todos: List<br.com.civic.launcher.obd.SinalCan>, aoTerminar: (Boolean?) -> Unit) {
+    val marchas = setOf(br.com.civic.launcher.obd.SinalCan.MarchaP, br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD)
+    // Mudanças esperadas junto: marchas mudam entre si e pedem o pé no freio; farol alto liga o baixo; seta pode acender o alerta.
+    val toleradas = when (alvo) {
+        in marchas -> marchas + br.com.civic.launcher.obd.SinalCan.Freio
+        br.com.civic.launcher.obd.SinalCan.FarolAlto -> setOf(br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.Farolete)
+        br.com.civic.launcher.obd.SinalCan.Farol -> setOf(br.com.civic.launcher.obd.SinalCan.Farolete)
+        else -> emptySet()
+    } + alvo + br.com.civic.launcher.obd.SinalCan.Alerta
+    var fase by remember { mutableIntStateOf(0) } // 0 preparar, 1 ligar, 2 desligar, 3 resultado
+    var resultado by remember { mutableStateOf<Boolean?>(null) }
+    var detalhe by remember { mutableStateOf("") }
+    var restante by remember { mutableIntStateOf(25) }
+    val outros = remember { mutableStateMapOf<br.com.civic.launcher.obd.SinalCan, Boolean>() }
+    var inicial by remember { mutableStateOf<Map<br.com.civic.launcher.obd.SinalCan, Boolean?>>(emptyMap()) }
+
+    LaunchedEffect(fase) {
+        if (fase == 1 || fase == 2) {
+            val quer = fase == 1
+            restante = 25
+            val fim = System.currentTimeMillis() + 25_000
+            var visto = false
+            while (System.currentTimeMillis() < fim) {
+                val d = obd.dados
+                todos.filter { it !in toleradas }.forEach { o -> val v = estadoSinal(d, o); if (v != null && inicial[o] != null && v != inicial[o]) outros[o] = v }
+                if (estadoSinal(d, alvo) == quer) { visto = true; break }
+                restante = ((fim - System.currentTimeMillis()) / 1000).toInt()
+                kotlinx.coroutines.delay(300)
+            }
+            when {
+                !visto && quer -> { resultado = false; detalhe = "O app não viu o sinal acender. Este sinal está ERRADO (ou o comando não foi feito)."; fase = 3 }
+                !visto -> { resultado = false; detalhe = "O sinal acendeu, mas não apagou ao desfazer o comando: está ERRADO."; fase = 3 }
+                quer -> fase = 2
+                outros.isNotEmpty() -> { resultado = false; detalhe = "Funcionou, mas também mudou: " + outros.keys.joinToString { it.rotulo } + ". Pode estar pegando o item errado."; fase = 3 }
+                else -> { resultado = true; detalhe = "O app viu acender e apagar no momento certo. Está CERTO."; fase = 3 }
+            }
+        }
+    }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { aoTerminar(null) },
+        title = { Text("Testar: ${alvo.rotulo}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val atual = estadoSinal(obd.dados, alvo)
+                Text("Leitura agora: " + when (atual) { true -> "LIGADO"; false -> "desligado"; null -> "aguardando leitura…" }, fontSize = 15.sp,
+                    color = if (atual == true) Cores.Ok else Cores.TextoSuave, fontWeight = FontWeight.SemiBold)
+                when (fase) {
+                    0 -> Text(
+                        "1. Deixe o carro na posição de referência (motor ligado, parado, freio de mão puxado, tudo desligado" +
+                            (if (alvo == br.com.civic.launcher.obd.SinalCan.MarchaP) ", alavanca em D com o pé no freio" else ", alavanca em P") + ").\n2. Toque em Começar e faça o comando que aparecer.",
+                        fontSize = 16.sp,
+                    )
+                    1 -> Text("Agora: ${comandoLigar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)
+                    2 -> Text("Acendeu! Agora: ${comandoDesligar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)
+                    else -> Text((if (resultado == true) "✓ " else "✗ ") + detalhe, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        color = if (resultado == true) Cores.Ok else Cores.Vermelho)
+                }
+            }
+        },
+        confirmButton = {
+            when (fase) {
+                0 -> androidx.compose.material3.TextButton(onClick = {
+                    inicial = todos.associateWith { estadoSinal(obd.dados, it) }; outros.clear()
+                    if (estadoSinal(obd.dados, alvo) == true) { resultado = false; detalhe = "O sinal já está aceso na posição de referência: está ERRADO (ou falta voltar à referência)."; fase = 3 } else fase = 1
+                }) { Text("Começar", fontSize = 18.sp) }
+                3 -> androidx.compose.material3.TextButton(onClick = { aoTerminar(resultado) }) { Text(if (resultado == true) "Marcar como certo" else "Marcar como errado", fontSize = 18.sp) }
+                else -> {}
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { aoTerminar(null) }) { Text(if (fase == 3) "Fechar sem marcar" else "Cancelar", fontSize = 18.sp) } },
+    )
 }

@@ -395,3 +395,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - o botão **Salvar na nuvem**, que envia e confere no banco;
   - o botão **Limpar teste**, que pede confirmação e avisa se há algo não salvo. Os sinais já conferidos continuam valendo.
   - O envio automático continua e também confere no banco.
+- [x] **Passos feitos em D e teste ao vivo guiado (30/11/2026):**
+  - No relatório nº 115, a mensagem 0x188 do câmbio mostra que os passos **Cinto, Porta, A/C ligado e A/C desligado foram feitos em D**. As capturas de **Marcha D e Marcha N vieram vazias**.
+  - O aprendizado agora **compara cada passo só com os feitos na mesma marcha**: os passos em D não confundem o resto, sem precisar refazer. As capturas vazias são ignoradas, e as marchas são aprendidas por todos os passos feitos em cada uma.
+  - A lista de passos marca "(em D)" e "(vazio)". Só os vazios precisam ser refeitos.
+  - **Teste ao vivo guiado:** botão **Testar** em cada sinal. O app pede o comando ("Ligue a seta para a ESQUERDA"), espera o sinal acender, pede para desfazer e espera apagar. Ao fim diz se está **certo** ou **errado** (e o que mais mudou junto) e marca com um toque.
