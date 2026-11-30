@@ -201,7 +201,22 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     fun aceleracaoBrusca(detalhe: String = "") { val t = System.currentTimeMillis(); atual = atual?.let { it.copy(aceleracoes = it.aceleracoes + 1).comEvento(t, "aceleracao", "Aceleração brusca" + if (detalhe.isNotEmpty()) " ($detalhe)" else "") }; salvarAtual() }
     /** Marca um ponto na linha do tempo da viagem em andamento (colisão, SOS, alerta crítico...). Sem viagem em andamento, não faz nada. */
     fun registrarEvento(tipo: String, texto: String) { atual = atual?.comEvento(System.currentTimeMillis(), tipo, texto); salvarAtual() }
-    private fun salvarAtual() { atual?.let { prefs.edit().putString("atual", paraJson(it).toString()).apply() } }
+    private fun salvarAtual() = salvarAtualJa()
+
+    // Gravar a viagem em andamento (com a série de até 240 pontos) a cada leitura travava a tela por segundos na
+    // central lenta. Agora: no máximo a cada 15 s, montando o texto fora da tela.
+    private val gravador = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var gravadoEm = 0L
+    private fun salvarAtualDepois() {
+        val agora = System.currentTimeMillis()
+        if (agora - gravadoEm < 15_000) return
+        salvarAtualJa()
+    }
+    private fun salvarAtualJa() {
+        gravadoEm = System.currentTimeMillis()
+        val v = atual ?: return
+        gravador.execute { runCatching { prefs.edit().putString("atual", paraJson(v).toString()).apply() } }
+    }
 
     /** Velocidade do GPS: só usada se o OBD não mandou nada nos últimos 5 s. */
     fun amostraGps(velKmh: Float?) {
@@ -276,7 +291,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (andando || ligado) ultimaAtividade = agora
         atual = v
         if (km > 0 && !demonstracao) Veiculo.obter(ctx).somarDistancia(km)
-        prefs.edit().putString("atual", paraJson(v).toString()).apply()
+        salvarAtualDepois()
     }
 
     /** Encerra a viagem atual (automático após 5 min parado/desligado, ou pelo botão). */

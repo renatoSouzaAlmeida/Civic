@@ -41,8 +41,13 @@ class VolumeAutomatico private constructor(ctx: Context) {
         prefs.edit().putString("nivel", novo.name).apply()
     }
 
+    private var conferidoEm = 0L
+
     fun amostra(velKmh: Float, agora: Long = System.currentTimeMillis()) {
         if (nivel == NivelVolumeAuto.Desligado) return
+        // Consultar o volume é uma chamada ao sistema (lenta na central): no máximo a cada 2 s.
+        if (agora - conferidoEm < 2_000) return
+        conferidoEm = agora
         runCatching {
             if (audio.mode != AudioManager.MODE_NORMAL) return // em chamada, não mexe
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)

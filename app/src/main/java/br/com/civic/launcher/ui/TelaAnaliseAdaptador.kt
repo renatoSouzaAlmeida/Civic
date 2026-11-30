@@ -64,6 +64,17 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
         Secao("Sinais aprendidos: confira ao vivo") {
             Text("Com o carro parado e o motor ligado, mexa em cada comando (seta, farol, alavanca…) e veja se o indicador acende só quando deve. Toque em Confere ou Errado. Só os sinais conferidos vão para o histórico das viagens e encerram a viagem em P/N.", color = Cores.TextoSuave, fontSize = 15.sp)
             val mapa = remember { br.com.civic.launcher.obd.MapaCan.obter(ctx) }
+            // Enquanto esta tela está aberta, o leitor também lê os sinais ainda não conferidos (com o carro parado).
+            DisposableEffect(Unit) { obd.leituraAoVivo = true; onDispose { obd.leituraAoVivo = false } }
+            // Avaliação feita na análise do teste de 30/11 (só vale se a regra ainda for a mesma).
+            val avaliacao = mapOf(
+                "ID 091 · byte 1 · máscara 40 = 00" to "provável", "ID 13C · byte 4 · máscara 01 = 01" to "provável",
+                "ID 180 · byte 0 · máscara 02 = 02" to "provável", "ID 091 · byte 0 · máscara 01 = 00" to "provável",
+                "ID 17C · byte 2 · máscara 08 = 08" to "possível", "ID 484 · byte 2 · máscara 02 = 02" to "duvidoso",
+                "ID 484 · byte 3 · máscara 20 = 20" to "duvidoso", "ID 039 · byte 2 · máscara 02 = 00" to "duvidoso",
+                "ID 17C · byte 4 · máscara 01 = 01" to "duvidoso", "ID 158 · byte 6 · máscara 22 = 20" to "duvidoso",
+                "ID 13C · byte 1 · máscara 80 = 80" to "duvidoso", "ID 156 · byte 1 · máscara 02 = 00" to "provavelmente errado",
+            )
             val d = obd.dados
             val todos = listOf(
                 br.com.civic.launcher.obd.SinalCan.SetaEsquerda, br.com.civic.launcher.obd.SinalCan.SetaDireita, br.com.civic.launcher.obd.SinalCan.Farolete,
@@ -102,7 +113,12 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                         ).border(1.dp, Cores.Borda, androidx.compose.foundation.shape.CircleShape),
                     )
                     Column(Modifier.weight(1f)) {
-                        Text(s.rotulo + when { conferido -> "  ✓ conferido"; errado -> "  ✗ errado"; else -> "" }, color = if (conferido) Cores.Ok else Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        val nota = r?.let { avaliacao[it.texto] }
+                        Text(
+                            s.rotulo + when { conferido -> "  ✓ conferido"; errado -> "  ✗ errado"; nota != null -> "  · $nota"; else -> "" },
+                            color = when { conferido -> Cores.Ok; errado -> Cores.Vermelho; nota == "provável" -> Cores.Destaque; else -> Cores.Texto },
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        )
                         Text(
                             when { r == null && errado -> "marcado como errado: refaça o passo no teste guiado"; r == null -> "não identificado (refaça o passo)"; agora == null -> r.texto + " · aguardando leitura…"; agora -> r.texto + " · LIGADO agora"; else -> r.texto + " · desligado agora" },
                             color = Cores.TextoSuave, fontSize = 12.sp, fontFamily = FontFamily.Monospace,

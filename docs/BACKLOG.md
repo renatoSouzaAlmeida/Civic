@@ -382,3 +382,11 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - nova **conferência ao vivo** na Análise: indicador aceso ou apagado de cada sinal e botões **Confere / Errado**.
   - Só os sinais **conferidos** vão para o histórico e encerram a viagem em P/N, para evitar aviso de estacionamento falso num semáforo.
 - [x] **A/C e piloto automático (30/11/2026):** três passos novos no teste guiado: **A/C ligado**, **A/C desligado** e **Piloto automático** (botão CRUISE MAIN). O A/C é aprendido só comparando "ligado" com "desligado", porque nos outros passos ele podia estar ligado. Os dois entram na conferência ao vivo e, depois de conferidos, no histórico da viagem: `ar_condicionado_s`, `piloto_automatico_s` e `piloto_automatico_vezes`.
+- [x] **Dados piscando e travamentos (30/11/2026):** os registros da nuvem mostraram:
+  - **Travamentos de 30 s e 29 s** logo depois de ligar a central: a viagem em andamento (com a série de até 240 pontos) era transformada em texto e gravada **a cada leitura do OBD**, na thread da tela. Agora grava no máximo a cada 15 s, fora da tela.
+  - **Chamadas ao sistema de áudio** (volume automático) a cada leitura travavam de 6 a 9 s com a central ocupada: agora no máximo a cada 2 s.
+  - **Rpm piscando para 0 com o carro andando** (e, com ele, o consumo): depois de escutar a rede do carro, o app voltava ao protocolo com busca automática ("A7"), a leitura seguinte falhava e o rpm virava 0. Correções:
+    - volta ao protocolo fixo, com uma consulta de aquecimento;
+    - uma falha isolada mantém o último rpm (só 3 seguidas = motor desligado);
+    - no uso normal, a rede só é escutada para os sinais já conferidos.
+  - **Conferência ao vivo:** lê todos os sinais só com a tela da Análise aberta. Cada sinal mostra a avaliação da análise de 30/11 (provável, possível, duvidoso, provavelmente errado), para conferir sem refazer o teste: marcar Confere ou Errado e refazer só os errados.

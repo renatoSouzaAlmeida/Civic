@@ -724,6 +724,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
         return bruto.substring(i + prefixo.length).chunked(2).mapNotNull { it.toIntOrNull(16) }.toIntArray()
     }
 
+    private var falhasRpm = 0
+    /** A tela de conferência ao vivo está aberta: lê todos os sinais aprendidos com o carro parado. */
+    @Volatile var leituraAoVivo = false
+
     private fun laco() {
         var ciclo = 0
         while (!Thread.currentThread().isInterrupted) {
@@ -765,8 +769,9 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 continue
             }
             val rpmLido = consultar("010C")?.takeIf { it.size >= 2 }?.let { (it[0] * 256 + it[1]) / 4 }
-            // Sem resposta do rpm = provavelmente o motor/ignição desligou: volta para o modo de motor desligado.
-            d = d.copy(rpm = rpmLido ?: 0)
+            // Uma falha isolada (ex.: logo depois de escutar a rede) mantém o último rpm; só 3 seguidas = motor desligado.
+            falhasRpm = if (rpmLido == null) falhasRpm + 1 else 0
+            d = d.copy(rpm = rpmLido ?: if (falhasRpm < 3) d.rpm else 0)
             consultar("010D")?.firstOrNull()?.let { d = d.copy(velocidade = it) }
             if (ciclo % 4 == 0) {
                 consultar("0105")?.firstOrNull()?.let { d = d.copy(tempMotor = it - 40) }
@@ -789,9 +794,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
             // Sinais do carro (aprendidos no teste guiado): a cada 3 voltas, para pegar setas e trocas de marcha.
             // Parado: toda volta, para perceber o P/N na hora (a central apaga segundos depois de desligar a chave).
             if (ciclo % 3 == 1 || (d.velocidade ?: 0) < 3) {
-                // Andando, lê só os sinais já conferidos (cada ID leva ~0,3 s); parado, todos (para a conferência ao vivo).
+                // No uso normal, só os sinais já conferidos (escutar a rede pausa as outras leituras por ~0,3 s por ID);
+                // com a conferência ao vivo aberta e o carro parado, todos.
                 val mapa = MapaCan.obter(ctx)
-                val regras = if ((d.velocidade ?: 0) < 3) mapa.regras else mapa.regras.filterKeys { it in mapa.confirmados }
+                val regras = if (leituraAoVivo && (d.velocidade ?: 0) < 3) mapa.regras else mapa.regras.filterKeys { it in mapa.confirmados }
                 if (regras.isNotEmpty()) d = aplicarCan(d, regras)
             }
             val novo = d
@@ -1086,8 +1092,18 @@ class ObdMonitor private constructor(private val ctx: Context) {
             aguardar(2_000)
             lerQuadros(texto, quadros)
         }
-        enviar("ATSP$dpn", 2_000); enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
+        restaurarProtocolo(dpn)
         return quadros
+    }
+
+    /**
+     * Volta ao protocolo do carro depois de escutar a rede. Fixo (sem a busca automática do "A7", que fazia a próxima leitura
+     * falhar e o rpm piscar para 0) e com uma consulta de aquecimento antes de voltar às leituras normais.
+     */
+    private fun restaurarProtocolo(dpn: String) {
+        enviar("ATSP" + dpn.removePrefix("A").ifEmpty { "0" }, 2_000)
+        enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
+        enviar("0100", 3_000)
     }
 
     /** Separa as linhas do monitor em quadros por ID (descarta linhas emendadas ou cortadas pelo Bluetooth). */
@@ -1126,7 +1142,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             so[id]?.let { quadros[id] = it }
         }
         enviar("ATCRA", 2_000)
-        enviar("ATSP$dpn", 2_000); enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
+        restaurarProtocolo(dpn)
         return quadros
     }
 
