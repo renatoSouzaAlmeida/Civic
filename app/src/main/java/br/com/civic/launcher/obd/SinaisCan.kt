@@ -12,6 +12,7 @@ enum class SinalCan(val rotulo: String) {
     Alerta("Pisca-alerta"), Piloto("Piloto automático"),
     FarolAlto("Farol alto"), Freio("Freio"), Cinto("Cinto"), Porta("Porta"),
     MarchaP("Marcha P"), MarchaR("Marcha R"), MarchaN("Marcha N"), MarchaD("Marcha D"),
+    ArCondicionado("Ar-condicionado"),
 }
 
 /** Um sinal vale "aceso" quando `(byte[posicao] and mascara) == valor` no quadro de [id]. */

@@ -14,7 +14,7 @@ import org.json.JSONObject
 class SinaisViagem(private val j: JSONObject = JSONObject()) {
     // Estado de borda (não vai para o JSON final).
     private var setaEsqEm = 0L; private var setaDirEm = 0L; private var alertaEm = 0L
-    private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaAntes = false
+    private var pilotoAntes = false; private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaAntes = false
     private var cargaSoma = 0.0; private var cargaN = 0; private var acelSoma = 0.0; private var acelN = 0
     private var stftSoma = 0.0; private var stftN = 0; private var ltftSoma = 0.0; private var ltftN = 0
 
@@ -48,6 +48,10 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
             if (andando && !d.cinto) { if (j.optLong("sem_cinto_ms") == 0L) ev += Evento("sem_cinto", "Andando sem cinto (motorista)"); soma("sem_cinto_ms", dt) } }
         if (d.porta != null) { disponivel("porta")
             if (d.porta && andando && !portaAntes) { mais1("porta_aberta_andando"); ev += Evento("porta", "Porta aberta com o carro andando") }; portaAntes = d.porta }
+        // ---- Ar-condicionado e piloto automático
+        if (d.arCondicionado != null) { disponivel("ar_condicionado"); if (d.arCondicionado) soma("ar_condicionado_ms", dt) }
+        if (d.pilotoAutomatico != null) { disponivel("piloto_automatico")
+            if (d.pilotoAutomatico) { soma("piloto_automatico_ms", dt); if (!pilotoAntes) mais1("piloto_automatico_vezes") }; pilotoAntes = d.pilotoAutomatico }
         // ---- Freio
         if (d.freio != null) { disponivel("freio")
             if (d.freio) { soma("freio_ms", dt); if (!freioAntes) mais1("freadas") }; freioAntes = d.freio }

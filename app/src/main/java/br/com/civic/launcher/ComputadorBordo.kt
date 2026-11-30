@@ -152,6 +152,8 @@ class ComputadorBordo private constructor(private val ctx: Context) {
             farolAlto = bruto.farolAlto.takeIf { c(br.com.civic.launcher.obd.SinalCan.FarolAlto) }, freio = bruto.freio.takeIf { c(br.com.civic.launcher.obd.SinalCan.Freio) },
             cinto = bruto.cinto.takeIf { c(br.com.civic.launcher.obd.SinalCan.Cinto) }, porta = bruto.porta.takeIf { c(br.com.civic.launcher.obd.SinalCan.Porta) },
             marcha = marchaOk,
+            arCondicionado = bruto.arCondicionado.takeIf { c(br.com.civic.launcher.obd.SinalCan.ArCondicionado) },
+            pilotoAutomatico = bruto.pilotoAutomatico.takeIf { c(br.com.civic.launcher.obd.SinalCan.Piloto) },
         )
         val agora = System.currentTimeMillis()
         val andando = (d.velocidade ?: 0) >= 3

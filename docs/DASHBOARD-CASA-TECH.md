@@ -143,6 +143,7 @@ Cada viagem traz `sinais` (JSON) com o que o OBD e os sinais aprendidos no teste
 - **Setas e pisca-alerta:** `setas_esquerda`, `setas_direita` (vezes), `pisca_alerta_vezes`, `pisca_alerta_s`.
 - **Faróis:** `farol_baixo_s`, `farol_alto_s`, `farol_alto_vezes`, `lanterna_s`, `andando_sem_farol_s`.
 - **Segurança:** `sem_cinto_s` (motorista andando sem cinto), `porta_aberta_andando`.
+- **Ar-condicionado e piloto automático:** `ar_condicionado_s`, `piloto_automatico_s`, `piloto_automatico_vezes`.
 - **Freio e câmbio:** `freadas`, `freio_s`, `marcha_p_s`, `marcha_r_s`, `marcha_n_s`, `marcha_d_s`, `re_vezes`, `trocas_marcha`.
 - **Motor:** `temp_motor_max`/`temp_motor_min`, `temp_admissao_max`, `tensao_min_ligado`, `tensao_max`, `tanque_inicio_pct`/`tanque_fim_pct`, `carga_media_pct`, `acelerador_medio_pct`/`acelerador_max_pct`, `stft_medio`, `ltft_medio`, `map_max_kpa`, `codigos_falha`, `luz_injecao`.
 - `disponiveis`: lista dos sinais que o carro informou nessa viagem (o que não estiver nela não foi medido).

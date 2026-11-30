@@ -28,6 +28,9 @@ enum class PassoAnalise(val chave: String, val rotulo: String, val instrucao: St
     MarchaP("marcha_p", "Volta ao P", "Com o pé no freio, volte para P."),
     Porta("porta", "Porta aberta", "Abra a porta do motorista."),
     Cinto("cinto", "Cinto", "Afivele o cinto do motorista."),
+    ArLigado("ar_ligado", "A/C ligado", "Motor ligado: ligue o ar-condicionado (luz do botão A/C acesa)."),
+    ArDesligado("ar_desligado", "A/C desligado", "Motor ligado: desligue o ar-condicionado (luz do botão A/C apagada; a ventilação pode ficar)."),
+    Cruzeiro("cruzeiro", "Piloto automático", "Aperte o botão principal do piloto automático (CRUISE MAIN): a luz CRUISE acende no painel."),
 }
 
 /**

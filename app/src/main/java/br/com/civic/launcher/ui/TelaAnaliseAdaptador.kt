@@ -70,6 +70,7 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                 br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Freio,
                 br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
                 br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD,
+                br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto,
             )
             fun vivo(s: br.com.civic.launcher.obd.SinalCan): Boolean? = when (s) {
                 br.com.civic.launcher.obd.SinalCan.SetaEsquerda -> d.setaEsquerda
@@ -84,6 +85,8 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                 br.com.civic.launcher.obd.SinalCan.MarchaR -> d.marcha?.let { it == 'R' }
                 br.com.civic.launcher.obd.SinalCan.MarchaN -> d.marcha?.let { it == 'N' }
                 br.com.civic.launcher.obd.SinalCan.MarchaD -> d.marcha?.let { it == 'D' }
+                br.com.civic.launcher.obd.SinalCan.ArCondicionado -> d.arCondicionado
+                br.com.civic.launcher.obd.SinalCan.Piloto -> d.pilotoAutomatico
                 else -> null
             }
             todos.forEach { s ->

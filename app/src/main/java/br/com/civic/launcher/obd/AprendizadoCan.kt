@@ -8,7 +8,8 @@ package br.com.civic.launcher.obd
  * Setas e pisca-alerta piscam: basta o padrão aparecer em parte da captura.
  */
 object AprendizadoCan {
-    private class Spec(val sinal: SinalCan, val principais: List<PassoAnalise>, val relacionados: Set<PassoAnalise>, val pisca: Boolean)
+    /** contra = só esses passos contam como "desligado" (para sinais que podiam estar ligados nos outros passos, como o A/C). */
+    private class Spec(val sinal: SinalCan, val principais: List<PassoAnalise>, val relacionados: Set<PassoAnalise>, val pisca: Boolean, val contra: Set<PassoAnalise>? = null)
 
     private val specs = listOf(
         Spec(SinalCan.SetaEsquerda, listOf(PassoAnalise.SetaEsquerda), setOf(PassoAnalise.SetaEsquerda, PassoAnalise.Alerta), true),
@@ -22,6 +23,10 @@ object AprendizadoCan {
         Spec(SinalCan.MarchaR, listOf(PassoAnalise.MarchaR), setOf(PassoAnalise.MarchaR), false),
         Spec(SinalCan.MarchaN, listOf(PassoAnalise.MarchaN), setOf(PassoAnalise.MarchaN), false),
         Spec(SinalCan.MarchaD, listOf(PassoAnalise.MarchaD), setOf(PassoAnalise.MarchaD), false),
+        // A/C: nos outros passos ele podia estar ligado ou não; compara só "A/C ligado" com "A/C desligado".
+        Spec(SinalCan.ArCondicionado, listOf(PassoAnalise.ArLigado), setOf(PassoAnalise.ArLigado), false, contra = setOf(PassoAnalise.ArDesligado)),
+        // Piloto automático (botão principal): desligado em todos os outros passos.
+        Spec(SinalCan.Piloto, listOf(PassoAnalise.Cruzeiro), setOf(PassoAnalise.Cruzeiro), false),
         // P: todos os passos foram feitos em P, menos R, N e D.
         Spec(SinalCan.MarchaP, listOf(PassoAnalise.Base, PassoAnalise.MarchaP),
             PassoAnalise.entries.toSet() - setOf(PassoAnalise.MarchaR, PassoAnalise.MarchaN, PassoAnalise.MarchaD), false),
@@ -35,7 +40,7 @@ object AprendizadoCan {
         val saida = LinkedHashMap<SinalCan, RegraCan>()
         for (spec in specs) {
             if (spec.principais.any { capturas[it] == null }) continue
-            val inativos = capturas.filterKeys { it !in spec.relacionados }.values.filter { it.isNotEmpty() }
+            val inativos = capturas.filterKeys { if (spec.contra != null) it in spec.contra else it !in spec.relacionados }.values.filter { it.isNotEmpty() }
             if (inativos.isEmpty()) continue
             regra(spec, capturas, inativos)?.let { saida[spec.sinal] = it }
         }

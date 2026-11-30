@@ -73,6 +73,7 @@ data class DadosObd(
     val freio: Boolean? = null,
     val cinto: Boolean? = null,
     val porta: Boolean? = null,
+    val arCondicionado: Boolean? = null,
     /** Posição da alavanca: 'P', 'R', 'N' ou 'D'. */
     val marcha: Char? = null,
 )
@@ -1167,6 +1168,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             pilotoAutomatico = ativo(SinalCan.Piloto) ?: d.pilotoAutomatico,
             farolAlto = ativo(SinalCan.FarolAlto) ?: d.farolAlto, freio = ativo(SinalCan.Freio) ?: d.freio,
             cinto = ativo(SinalCan.Cinto) ?: d.cinto, porta = ativo(SinalCan.Porta) ?: d.porta, marcha = marcha,
+            arCondicionado = ativo(SinalCan.ArCondicionado) ?: d.arCondicionado,
         )
     }
 
