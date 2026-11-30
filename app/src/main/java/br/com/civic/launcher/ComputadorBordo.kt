@@ -139,7 +139,20 @@ class ComputadorBordo private constructor(private val ctx: Context) {
      * desligar a chave, então tudo é enviado na hora: a viagem (sem endereço; o endereço vai depois) e a vaga — em P na hora,
      * em N depois de 5 s (para um N no semáforo não virar estacionamento; se o carro voltar a andar, a viagem é retomada).
      */
-    fun amostraSinais(d: br.com.civic.launcher.obd.DadosObd, demonstracao: Boolean) {
+    fun amostraSinais(bruto: br.com.civic.launcher.obd.DadosObd, demonstracao: Boolean) {
+        // Só os sinais que o dono conferiu no teste ao vivo valem para o histórico e para encerrar a viagem.
+        val ok = br.com.civic.launcher.obd.MapaCan.obter(ctx).confirmados
+        fun c(s: br.com.civic.launcher.obd.SinalCan) = s in ok
+        val marchaOk = bruto.marcha?.takeIf { m -> c(when (m) { 'P' -> br.com.civic.launcher.obd.SinalCan.MarchaP; 'R' -> br.com.civic.launcher.obd.SinalCan.MarchaR; 'N' -> br.com.civic.launcher.obd.SinalCan.MarchaN; else -> br.com.civic.launcher.obd.SinalCan.MarchaD }) }
+        val d = bruto.copy(
+            setaEsquerda = bruto.setaEsquerda.takeIf { c(br.com.civic.launcher.obd.SinalCan.SetaEsquerda) },
+            setaDireita = bruto.setaDireita.takeIf { c(br.com.civic.launcher.obd.SinalCan.SetaDireita) },
+            alerta = bruto.alerta.takeIf { c(br.com.civic.launcher.obd.SinalCan.SetaEsquerda) && c(br.com.civic.launcher.obd.SinalCan.SetaDireita) || c(br.com.civic.launcher.obd.SinalCan.Alerta) },
+            farol = bruto.farol.takeIf { c(br.com.civic.launcher.obd.SinalCan.Farol) }, farolete = bruto.farolete.takeIf { c(br.com.civic.launcher.obd.SinalCan.Farolete) },
+            farolAlto = bruto.farolAlto.takeIf { c(br.com.civic.launcher.obd.SinalCan.FarolAlto) }, freio = bruto.freio.takeIf { c(br.com.civic.launcher.obd.SinalCan.Freio) },
+            cinto = bruto.cinto.takeIf { c(br.com.civic.launcher.obd.SinalCan.Cinto) }, porta = bruto.porta.takeIf { c(br.com.civic.launcher.obd.SinalCan.Porta) },
+            marcha = marchaOk,
+        )
         val agora = System.currentTimeMillis()
         val andando = (d.velocidade ?: 0) >= 3
         val emPN = (d.marcha == 'P' || d.marcha == 'N') && !andando

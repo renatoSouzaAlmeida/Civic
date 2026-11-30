@@ -137,6 +137,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         j.put("capturas", cap)
         j.put("registro_conexao", JSONArray(ObdMonitor.obter(ctx).registroConexao.toList()))
         j.put("sinais_aprendidos", JSONObject().apply { aprendidos.forEach { (s, r) -> put(s.name, r.texto) } })
+        MapaCan.obter(ctx).let { m -> j.put("sinais_confirmados", JSONArray(m.confirmados.map { it.name })).put("sinais_errados", JSONArray(m.errados.map { it.name })) }
         j.put("diferencas", JSONObject().apply { PassoAnalise.entries.drop(1).forEach { p -> if (capturas[p] != null) put(p.chave, JSONArray(diferencas(p))) } })
         return j
     }
@@ -162,7 +163,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal", aoTerminar)
     }
 
-    fun limpar() { varredura = emptyList(); capturas.clear(); situacao = null; enviadoEm = 0L; prefs.edit().clear().apply(); principal.removeCallbacks(envioAutomatico) }
+    fun limpar() { MapaCan.obter(ctx).limparErrados(); varredura = emptyList(); capturas.clear(); situacao = null; enviadoEm = 0L; prefs.edit().clear().apply(); principal.removeCallbacks(envioAutomatico) }
 
     companion object {
         @Volatile private var instancia: AnaliseAdaptador? = null

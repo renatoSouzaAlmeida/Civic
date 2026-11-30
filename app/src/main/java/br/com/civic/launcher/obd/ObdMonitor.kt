@@ -788,7 +788,9 @@ class ObdMonitor private constructor(private val ctx: Context) {
             // Sinais do carro (aprendidos no teste guiado): a cada 3 voltas, para pegar setas e trocas de marcha.
             // Parado: toda volta, para perceber o P/N na hora (a central apaga segundos depois de desligar a chave).
             if (ciclo % 3 == 1 || (d.velocidade ?: 0) < 3) {
-                val regras = MapaCan.obter(ctx).regras
+                // Andando, lê só os sinais já conferidos (cada ID leva ~0,3 s); parado, todos (para a conferência ao vivo).
+                val mapa = MapaCan.obter(ctx)
+                val regras = if ((d.velocidade ?: 0) < 3) mapa.regras else mapa.regras.filterKeys { it in mapa.confirmados }
                 if (regras.isNotEmpty()) d = aplicarCan(d, regras)
             }
             val novo = d
@@ -986,7 +988,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         if (a.ocupado) return
         a.ocupado = true
         a.situacao = if (tarefa == "varredura") "Varrendo o que o carro informa… (leva até 1 min)"
-        else "Escutando o CAN por 5 s: ${PassoAnalise.entries.firstOrNull { it.chave == tarefa }?.instrucao.orEmpty()}"
+        else "Lendo a rede do carro (cerca de 15 s, mantenha a posição): ${PassoAnalise.entries.firstOrNull { it.chave == tarefa }?.instrucao.orEmpty()}"
         tarefaAnalise = tarefa
     }
 
@@ -999,7 +1001,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 "Varredura concluída: ${linhas.count { it.codigo.startsWith("01") && it.bruto.isNotEmpty() }} PIDs do modo 01 responderam."
             } else {
                 val passo = PassoAnalise.entries.first { it.chave == tarefa }
-                val quadros = escutarCan(5_000)
+                val quadros = escutarCompleto()
                 val resumo = a.resumir(quadros)
                 principal.post { a.guardarCaptura(passo, resumo) }
                 if (quadros.isEmpty()) "Nenhum quadro CAN recebido em \"${passo.rotulo}\": a tomada OBD deste carro pode não passar o CAN de carroceria."
@@ -1081,24 +1083,73 @@ class ObdMonitor private constructor(private val ctx: Context) {
             val texto = synchronized(trava) { resposta.toString() }
             escrever("") // qualquer caractere interrompe o monitor
             aguardar(2_000)
-            for (bruto in texto.uppercase().split('\r', '\n')) {
-                val l = bruto.replace(" ", "").replace(">", "")
-                if (l.isEmpty() || !l.all { it in '0'..'9' || it in 'A'..'F' }) continue
-                // Sem espaços: ID de 11 bits = 3 dígitos (linha de tamanho ímpar); ID de 29 bits = 8 dígitos (tamanho par).
-                val tamId = if (l.length % 2 == 1) 3 else 8
-                if (l.length < tamId + 2 || l.length > tamId + 16) continue
-                val lista = quadros.getOrPut(l.substring(0, tamId)) { ArrayList() }
-                if (lista.size < 200) lista += l.substring(tamId).chunked(2).map { it.toInt(16) }.toIntArray()
-            }
+            lerQuadros(texto, quadros)
         }
         enviar("ATSP$dpn", 2_000); enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
         return quadros
     }
 
+    /** Separa as linhas do monitor em quadros por ID (descarta linhas emendadas ou cortadas pelo Bluetooth). */
+    private fun lerQuadros(texto: String, quadros: HashMap<String, MutableList<IntArray>>) {
+        for (bruto in texto.uppercase().split('\r', '\n')) {
+            val l = bruto.replace(" ", "").replace(">", "")
+            if (l.isEmpty() || !l.all { it in '0'..'9' || it in 'A'..'F' }) continue
+            // Sem espaços: ID de 11 bits = 3 dígitos (linha de tamanho ímpar); ID de 29 bits = 8 dígitos (tamanho par).
+            val tamId = if (l.length % 2 == 1) 3 else 8
+            if (l.length < tamId + 2 || l.length > tamId + 16) continue
+            // 11 bits vai até 7FF; 29 bits até 1FFFFFFF: fora disso é linha emendada.
+            if (tamId == 3 && l[0] > '7') continue
+            if (tamId == 8 && l[0] > '1') continue
+            val lista = quadros.getOrPut(l.substring(0, tamId)) { ArrayList() }
+            if (lista.size < 200) lista += l.substring(tamId).chunked(2).map { it.toInt(16) }.toIntArray()
+        }
+    }
+
+    /**
+     * Escuta cada ID sozinho (filtro do ELM327): sem filtro, a 500k o adaptador não dá conta e perde quadros ao acaso
+     * (um ID "some" num passo e "aparece" no outro sem ter mudado nada). Com o filtro, a leitura de cada ID é completa.
+     */
+    private fun escutarFiltrado(ids: List<String>, msPorId: Long): Map<String, List<IntArray>> {
+        val dpn = enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0"
+        enviar("ATH1", 2_000); enviar("ATCAF0", 2_000); enviar("ATSP6", 2_000)
+        val quadros = HashMap<String, MutableList<IntArray>>()
+        for (id in ids.filter { it.length == 3 }) {
+            enviar("ATCRA$id", 2_000)
+            escrever("ATMA")
+            Thread.sleep(msPorId)
+            val texto = synchronized(trava) { resposta.toString() }
+            escrever("")
+            aguardar(2_000)
+            val so = HashMap<String, MutableList<IntArray>>()
+            lerQuadros(texto, so)
+            so[id]?.let { quadros[id] = it }
+        }
+        enviar("ATCRA", 2_000)
+        enviar("ATSP$dpn", 2_000); enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
+        return quadros
+    }
+
+    /** Captura completa do teste guiado: descobre os IDs (3 s sem filtro) e lê cada um com filtro (300 ms por ID). */
+    private fun escutarCompleto(): Map<String, List<IntArray>> {
+        val descoberta = escutarCan(3_000, onze = true, nativo = false)
+        val conhecidos = (descoberta.keys + MapaCan.obter(ctx).regras.values.map { it.id } + idsVistos).filter { it.length == 3 }.distinct().sorted().take(40)
+        idsVistos += descoberta.keys.filter { it.length == 3 }
+        val filtrado = escutarFiltrado(conhecidos, 300)
+        val r = HashMap<String, List<IntArray>>()
+        r.putAll(descoberta.filterKeys { it.length == 3 })
+        r.putAll(filtrado)
+        // ID que a descoberta viu mas o filtro não: fica como ausente (o filtro é a leitura confiável).
+        conhecidos.forEach { if (it !in filtrado) r.remove(it) }
+        return r
+    }
+
+    /** IDs de 11 bits já vistos nesta sessão (para o teste guiado ler sempre os mesmos). */
+    private val idsVistos = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private fun aplicarCan(d: DadosObd, regras: Map<SinalCan, RegraCan>): DadosObd {
-        // Escuta só no formato das mensagens que as regras usam (11 bits = 3 dígitos; 29 bits = 8 dígitos).
-        val quadros = escutarCan(1_000, onze = regras.values.any { it.id.length == 3 }, nativo = regras.values.any { it.id.length == 8 })
-        // Sem nenhum quadro, a escuta falhou: desconhecido. Com quadros, ID ausente = sinal desligado.
+        // Lê só os IDs das regras, cada um com filtro (leitura completa: ID ausente = sinal desligado de verdade).
+        val quadros = escutarFiltrado(regras.values.map { it.id }.distinct(), 250)
+        // Sem nenhum quadro, a escuta falhou: desconhecido.
         fun ativo(s: SinalCan): Boolean? = regras[s]?.let { r -> if (quadros.isEmpty()) null else quadros[r.id]?.any { r.ativo(it) } ?: false }
         val esq = ativo(SinalCan.SetaEsquerda); val dir = ativo(SinalCan.SetaDireita)
         val marcha = when {

@@ -373,3 +373,11 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - a vaga: em **P na hora**, em **N depois de 5 s** (um N no semáforo não vira estacionamento);
   - se o carro voltar a andar em até 3 min, a viagem é **retomada** (era só uma parada), sem abrir outra;
   - parado, o app confere a alavanca a cada volta da leitura (antes, a cada 3).
+- [x] **Teste guiado de 30/11 gravado + conferência ao vivo (30/11/2026):**
+  - Relatório no banco (`civic_relatorios` id 103) com os 14 passos e 12 sinais aprendidos.
+  - **Qualidade baixa:** sem filtro, a 500k o ELM327 perde mensagens ao acaso (vários IDs "somem" e "aparecem" entre passos sem relação com o comando; a seta direita teve só 4 IDs). Parte das regras aprendidas pode ser coincidência (ex.: P em ID 156, que parece um valor que varia com o tempo).
+  - **Correções:**
+    - captura nova: descobre os IDs e lê **cada um com o filtro do adaptador** (leitura completa, ~15 s por passo); linhas emendadas pelo Bluetooth são descartadas;
+    - leitura dos sinais na viagem também por ID filtrado;
+    - nova **conferência ao vivo** na Análise: indicador aceso ou apagado de cada sinal e botões **Confere / Errado**.
+  - Só os sinais **conferidos** vão para o histórico e encerram a viagem em P/N, para evitar aviso de estacionamento falso num semáforo.

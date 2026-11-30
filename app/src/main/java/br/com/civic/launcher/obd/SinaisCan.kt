@@ -56,8 +56,30 @@ class MapaCan private constructor(ctx: Context) {
     var regras by mutableStateOf(ler())
         private set
 
+    /** Sinais conferidos pelo dono no teste ao vivo: só estes entram no histórico e encerram a viagem (P/N). */
+    var confirmados by mutableStateOf(prefs.getStringSet("confirmados", emptySet())!!.mapNotNull { n -> SinalCan.entries.firstOrNull { it.name == n } }.toSet())
+        private set
+    /** Sinais que o dono marcou como errados: o aprendizado não os usa de novo até o próximo teste guiado. */
+    var errados by mutableStateOf(prefs.getStringSet("errados", emptySet())!!.mapNotNull { n -> SinalCan.entries.firstOrNull { it.name == n } }.toSet())
+        private set
+
     fun definir(sinal: SinalCan, regra: RegraCan) { regras = regras + (sinal to regra); gravar() }
-    fun definirTodas(novas: Map<SinalCan, RegraCan>) { regras = regras + novas; gravar() }
+    /** Regras novas do aprendizado: a que mudou perde a confirmação (precisa conferir de novo). */
+    fun definirTodas(novas: Map<SinalCan, RegraCan>) {
+        val mudaram = novas.filter { (s, r) -> regras[s] != r }.keys
+        regras = regras + novas.filterKeys { it !in errados }
+        if (mudaram.isNotEmpty()) { confirmados = confirmados - mudaram; gravarMarcas() }
+        gravar()
+    }
+    /** Resultado do teste ao vivo: confere (passa a valer) ou errado (sai). */
+    fun conferir(sinal: SinalCan, ok: Boolean) {
+        if (ok) { confirmados = confirmados + sinal; errados = errados - sinal }
+        else { confirmados = confirmados - sinal; errados = errados + sinal; regras = regras - sinal; gravar() }
+        gravarMarcas()
+    }
+    /** Novo teste guiado: começa sem marcas de errado. */
+    fun limparErrados() { errados = emptySet(); gravarMarcas() }
+    private fun gravarMarcas() { prefs.edit().putStringSet("confirmados", confirmados.map { it.name }.toSet()).putStringSet("errados", errados.map { it.name }.toSet()).apply() }
     fun remover(sinal: SinalCan) { regras = regras - sinal; gravar() }
 
     private fun gravar() {
