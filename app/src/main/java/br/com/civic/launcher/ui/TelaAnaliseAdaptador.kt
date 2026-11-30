@@ -96,10 +96,15 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
         }
 
         Secao("Sinais aprendidos: confira ao vivo") {
-            Text("Com o carro parado e o motor ligado, mexa em cada comando (seta, farol, alavanca…) e veja se o indicador acende só quando deve. Toque em Confere ou Errado. Só os sinais conferidos vão para o histórico das viagens e encerram a viagem em P/N.", color = Cores.TextoSuave, fontSize = 15.sp)
+            Text("Teste um sinal por vez, quando tiver tempo: toque em Testar no sinal que quiser. Cada resultado fica guardado e vai sozinho para a nuvem; dá para parar e continuar outro dia, de onde parou. Só os sinais marcados como certos vão para o histórico das viagens e encerram a viagem em P/N.", color = Cores.TextoSuave, fontSize = 15.sp)
             val mapa = remember { br.com.civic.launcher.obd.MapaCan.obter(ctx) }
+            val certos = todosSinaisTeste.count { it in mapa.confirmados }
+            val errados = todosSinaisTeste.count { it in mapa.errados }
+            val faltam = todosSinaisTeste.filter { it !in mapa.confirmados && it !in mapa.errados }
+            Text("Progresso: $certos certo(s) · $errados errado(s) · ${faltam.size} a testar de ${todosSinaisTeste.size}", color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            faltam.firstOrNull { mapa.regras[it] != null }?.let { prox -> Text("Próximo sugerido: ${prox.rotulo}", color = Cores.Destaque, fontSize = 14.sp) }
             var testando by remember { mutableStateOf<br.com.civic.launcher.obd.SinalCan?>(null) }
-            testando?.let { alvo -> TesteSinalAoVivo(obd, alvo, todosSinaisTeste) { ok -> if (ok != null) { mapa.conferir(alvo, ok); a.enviar(automatico = true) }; testando = null } }
+            testando?.let { alvo -> TesteSinalAoVivo(obd, alvo, todosSinaisTeste) { ok -> if (ok != null) { mapa.conferir(alvo, ok); a.registrarConferencia() }; testando = null } }
             // Enquanto esta tela está aberta, o leitor também lê os sinais ainda não conferidos (com o carro parado).
             DisposableEffect(Unit) { obd.leituraAoVivo = true; onDispose { obd.leituraAoVivo = false } }
             // Avaliação feita na análise do teste de 30/11 (só vale se a regra ainda for a mesma).
@@ -162,8 +167,8 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                     }
                     if (r != null) {
                         BotaoPilula("Testar", Icons.Filled.Hearing) { testando = s }
-                        Opcao("Confere", conferido, Modifier.width(110.dp)) { mapa.conferir(s, true); a.enviar(automatico = true) }
-                        Opcao("Errado", false, Modifier.width(100.dp)) { mapa.conferir(s, false); a.enviar(automatico = true) }
+                        Opcao("Confere", conferido, Modifier.width(110.dp)) { mapa.conferir(s, true); a.registrarConferencia() }
+                        Opcao("Errado", false, Modifier.width(100.dp)) { mapa.conferir(s, false); a.registrarConferencia() }
                     }
                 }
             }

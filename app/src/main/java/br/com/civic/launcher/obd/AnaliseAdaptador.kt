@@ -194,6 +194,19 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         }
     }
 
+    /**
+     * Um sinal foi marcado como certo ou errado: envia na hora o resultado das conferências (vale mesmo sem capturas
+     * no aparelho, por exemplo depois de Limpar) e agenda o relatório completo.
+     */
+    fun registrarConferencia() {
+        val m = MapaCan.obter(ctx)
+        val dados = JSONObject().put("gerado_em", System.currentTimeMillis())
+            .put("certos", JSONArray(m.confirmados.map { it.name })).put("errados", JSONArray(m.errados.map { it.name }))
+            .put("regras", JSONObject().apply { m.regras.forEach { (s, r) -> put(s.name, r.texto) } })
+        enviarRelatorio("sinais_conferidos", dados) { ok -> situacao = if (ok) "Resultado do teste salvo na nuvem." else "Resultado guardado no aparelho; vai para a nuvem quando houver internet." }
+        if (varredura.isNotEmpty() || capturas.isNotEmpty()) { principal.removeCallbacks(envioAutomatico); principal.postDelayed(envioAutomatico, 20_000) }
+    }
+
     /** Envia o registro da conexão (feito sozinho quando o adaptador falha várias vezes seguidas). */
     fun enviarConexao(registro: List<String>, aoTerminar: (Boolean) -> Unit = {}) =
         enviarRelatorio("conexao_obd", JSONObject().put("registro", JSONArray(registro)).put("gerado_em", System.currentTimeMillis()), aoTerminar)
