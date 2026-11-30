@@ -390,3 +390,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - uma falha isolada mantém o último rpm (só 3 seguidas = motor desligado);
     - no uso normal, a rede só é escutada para os sinais já conferidos.
   - **Conferência ao vivo:** lê todos os sinais só com a tela da Análise aberta. Cada sinal mostra a avaliação da análise de 30/11 (provável, possível, duvidoso, provavelmente errado), para conferir sem refazer o teste: marcar Confere ou Errado e refazer só os errados.
+- [x] **Análise: Salvar na nuvem e Limpar teste à vista (30/11/2026):** barra fixa no topo da aba Análise, que não rola, com:
+  - a situação: "⚠ Há capturas ainda não salvas na nuvem" ou "✓ Salvo na nuvem: relatório nº X de dd/MM às HH:mm" (lido de volta do banco, não só "enviado"), e quantos passos foram capturados;
+  - o botão **Salvar na nuvem**, que envia e confere no banco;
+  - o botão **Limpar teste**, que pede confirmação e avisa se há algo não salvo. Os sinais já conferidos continuam valendo.
+  - O envio automático continua e também confere no banco.

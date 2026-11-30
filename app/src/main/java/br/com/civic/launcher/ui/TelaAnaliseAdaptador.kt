@@ -1,6 +1,7 @@
 package br.com.civic.launcher.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -33,12 +34,45 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
     val a = remember { AnaliseAdaptador.obter(ctx) }
     var passoAberto by remember { mutableStateOf<PassoAnalise?>(null) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        a.situacao?.let { Text(it, color = if (a.ocupado) Cores.Destaque else Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BotaoPilula("Enviar relatório", Icons.Filled.CloudUpload, Modifier.weight(1f)) { a.enviar() }
-            BotaoPilula("Limpar", Icons.Filled.DeleteSweep) { a.limpar() }
+    var confirmarLimpar by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Barra fixa no topo (não rola): situação na nuvem, Salvar na nuvem e Limpar teste.
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(Cores.CartaoSolido)
+            .border(1.dp, Cores.Borda, androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            val semDados = a.varredura.isEmpty() && a.capturas.isEmpty()
+            val (texto, cor) = when {
+                a.salvando -> "Salvando e conferindo na nuvem…" to Cores.Destaque
+                semDados -> "Nenhum dado de teste neste aparelho." to Cores.TextoSuave
+                a.pendente -> "⚠ Há capturas ainda não salvas na nuvem" to Cores.Amarelo
+                a.confirmacaoNuvem != null -> "✓ Salvo na nuvem: ${a.confirmacaoNuvem}" to Cores.Ok
+                else -> "Enviado; toque em Salvar para conferir na nuvem" to Cores.Texto
+            }
+            Text(texto, color = cor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("${a.capturas.size} de ${PassoAnalise.entries.size} passos capturados" + if (a.varredura.isNotEmpty()) " · varredura feita" else "", color = Cores.TextoSuave, fontSize = 13.sp)
+            a.situacao?.let { Text(it, color = if (a.ocupado) Cores.Destaque else Cores.TextoSuave, fontSize = 13.sp) }
         }
+        Row(
+            Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(Cores.Destaque)
+                .clickable(enabled = !a.salvando) { a.salvarNaNuvem() }.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.material3.Icon(Icons.Filled.CloudUpload, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(22.dp))
+            Text("Salvar na nuvem", color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        BotaoPilula("Limpar teste", Icons.Filled.DeleteSweep) { confirmarLimpar = true }
+    }
+    if (confirmarLimpar) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmarLimpar = false },
+        title = { Text("Limpar o teste guiado?") },
+        text = { Text("Apaga deste aparelho as capturas e a varredura para começar de novo. O que já foi salvo na nuvem continua lá, e os sinais que você já conferiu continuam valendo." + if (a.pendente) "\n\nAtenção: há capturas ainda não salvas na nuvem." else "") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmarLimpar = false; a.limpar() }) { Text("Limpar") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarLimpar = false }) { Text("Cancelar") } },
+    )
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             "Travamentos da tela nesta sessão: ${br.com.civic.launcher.MonitorTravamento.quantidade}" +
                 (if (br.com.civic.launcher.MonitorTravamento.maiorMs > 0) " (o maior: %.1f s). Cada um vai para a nuvem com o trecho que travou.".format(br.com.civic.launcher.MonitorTravamento.maiorMs / 1000.0) else ""),
@@ -160,5 +194,6 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                 }
             }
         }
+    }
     }
 }

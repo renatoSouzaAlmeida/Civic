@@ -435,6 +435,14 @@ class Nuvem private constructor(ctx: Context) {
 
     // ---------- HTTP ----------
 
+    /** GET numa tabela civic_* (só as linhas deste aparelho, pelas regras do banco). Null = sem resposta. */
+    fun consultarJson(caminho: String, aoTerminar: (String?) -> Unit) {
+        fila.execute {
+            val r = if (garantirCadastro()) http("GET", caminho, null) else (0 to "")
+            principal.post { aoTerminar(if (r.first in 200..299) r.second else null) }
+        }
+    }
+
     private fun http(metodo: String, caminho: String, corpo: String?, extras: Map<String, String> = emptyMap()): Pair<Int, String> =
         runCatching {
             val c = URL(URL_SUPABASE + caminho).openConnection() as HttpURLConnection

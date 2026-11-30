@@ -47,6 +47,15 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
     /** Por passo: ID CAN → para cada byte, os valores vistos. */
     val capturas = mutableStateMapOf<PassoAnalise, Map<String, List<Set<Int>>>>()
     var enviadoEm by mutableStateOf(0L)
+    /** Última mudança nas capturas (para saber se há algo ainda não salvo na nuvem). */
+    var alteradoEm by mutableStateOf(0L)
+        private set
+    /** Confirmação lida de volta da nuvem: "relatório nº X às HH:mm". Null = ainda não confirmado. */
+    var confirmacaoNuvem by mutableStateOf<String?>(null)
+        private set
+    var salvando by mutableStateOf(false)
+        private set
+    val pendente: Boolean get() = (varredura.isNotEmpty() || capturas.isNotEmpty()) && alteradoEm > enviadoEm
 
     private val prefs = ctx.getSharedPreferences("analise_adaptador", Context.MODE_PRIVATE)
     private val principal = android.os.Handler(android.os.Looper.getMainLooper())
@@ -73,13 +82,15 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
     }
 
     private fun salvar() {
-        runCatching { prefs.edit().putString("relatorio", relatorio().toString()).apply() }
+        alteradoEm = System.currentTimeMillis()
+        runCatching { prefs.edit().putString("relatorio", relatorio().toString()).putLong("alterado_em", alteradoEm).apply() }
         // Envio automático 20 s depois da última captura (o dono não precisa lembrar de tocar em Enviar).
         principal.removeCallbacks(envioAutomatico)
         principal.postDelayed(envioAutomatico, 20_000)
     }
 
     private fun carregar() = runCatching {
+        alteradoEm = prefs.getLong("alterado_em", 0L); enviadoEm = prefs.getLong("enviado_em", 0L); confirmacaoNuvem = prefs.getString("confirmacao", null)
         val j = JSONObject(prefs.getString("relatorio", null) ?: return@runCatching)
         val v = j.optJSONArray("varredura")
         if (v != null) varredura = List(v.length()) { i -> v.getJSONObject(i).let { o ->
@@ -150,9 +161,36 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         if (automatico && ocupado) { principal.postDelayed(envioAutomatico, 20_000); return }
         situacao = if (automatico) "Enviando o relatório sozinho para a nuvem…" else "Enviando relatório para a nuvem…"
         val corpo = JSONObject().put("dispositivo", Nuvem.obter(ctx).token).put("tipo", "analise_adaptador").put("dados", relatorio())
+        val versao = alteradoEm
+        salvando = true
         Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal") { ok ->
-            if (ok) enviadoEm = System.currentTimeMillis()
-            situacao = if (ok) "Relatório enviado. Já dá para analisar na nuvem." else "Não foi possível enviar agora (sem internet?). Tente de novo."
+            if (!ok) { salvando = false; situacao = "Não foi possível enviar agora (sem internet?). Tente de novo."; return@enviarJson }
+            enviadoEm = maxOf(versao, System.currentTimeMillis())
+            prefs.edit().putLong("enviado_em", enviadoEm).apply()
+            verificarNaNuvem()
+        }
+    }
+
+    /** Botão "Salvar na nuvem": envia e confere lendo de volta do banco. */
+    fun salvarNaNuvem() {
+        if (varredura.isEmpty() && capturas.isEmpty()) { situacao = "Nada para salvar ainda: faça a varredura ou um passo do teste."; return }
+        enviar()
+    }
+
+    /** Lê do banco o último relatório deste aparelho, para confirmar que ele está lá de fato. */
+    fun verificarNaNuvem() {
+        salvando = true
+        Nuvem.obter(ctx).consultarJson("/rest/v1/civic_relatorios?select=id,criado_em&tipo=eq.analise_adaptador&order=criado_em.desc&limit=1") { txt ->
+            salvando = false
+            val o = runCatching { JSONArray(txt).getJSONObject(0) }.getOrNull()
+            if (o == null) { situacao = "Enviado, mas não consegui confirmar na nuvem agora (sem internet?). Toque em Salvar de novo."; return@consultarJson }
+            val hora = runCatching {
+                val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                java.text.SimpleDateFormat("dd/MM 'às' HH:mm", java.util.Locale("pt", "BR")).format(f.parse(o.getString("criado_em").take(19))!!)
+            }.getOrDefault("")
+            confirmacaoNuvem = "relatório nº ${o.getLong("id")} de $hora"
+            prefs.edit().putString("confirmacao", confirmacaoNuvem).apply()
+            situacao = "✓ Confirmado na nuvem: $confirmacaoNuvem."
         }
     }
 
@@ -166,7 +204,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal", aoTerminar)
     }
 
-    fun limpar() { MapaCan.obter(ctx).limparErrados(); varredura = emptyList(); capturas.clear(); situacao = null; enviadoEm = 0L; prefs.edit().clear().apply(); principal.removeCallbacks(envioAutomatico) }
+    fun limpar() { MapaCan.obter(ctx).limparErrados(); varredura = emptyList(); capturas.clear(); situacao = "Teste limpo: pode começar pela Base."; enviadoEm = 0L; alteradoEm = 0L; confirmacaoNuvem = null; prefs.edit().clear().apply(); principal.removeCallbacks(envioAutomatico) }
 
     companion object {
         @Volatile private var instancia: AnaliseAdaptador? = null
