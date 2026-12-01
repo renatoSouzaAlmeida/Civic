@@ -56,23 +56,39 @@ object CameraCarro {
         private set
     private var cbAoVivo: ConnectivityManager.NetworkCallback? = null
 
+    /** Tempos da abertura do vídeo (ms desde o toque): Wi-Fi conectado, player pronto e primeiro quadro. Vão para a nuvem. */
+    private var tToque = 0L
+    private val marcas = JSONObject()
+    fun marcar(nome: String) {
+        if (tToque == 0L || marcas.has(nome)) return
+        marcas.put(nome, System.currentTimeMillis() - tToque)
+    }
+    /** Envia os tempos da abertura (uma vez por abertura) para a nuvem. */
+    fun enviarTempos(ctx: Context, canal: String) {
+        if (tToque == 0L || !marcas.has("primeiro_quadro_ms")) return
+        marcas.put("canal", canal).put("em", System.currentTimeMillis()).put("ssid", ssid(ctx))
+        val m = JSONObject(marcas.toString()); tToque = 0L
+        AnaliseAdaptador.obter(ctx.applicationContext).enviarRelatorio("camera_ao_vivo", m)
+    }
+
     /** Conecta no Wi-Fi da câmera e mantém enquanto o vídeo ao vivo estiver aberto (a internet segue pelos dados móveis). */
     fun conectarAoVivo(context: Context) {
         val ctx = context.applicationContext
         if (cbAoVivo != null || redeAoVivo != null) return
+        tToque = System.currentTimeMillis(); marcas.keys().asSequence().toList().forEach { marcas.remove(it) }
         ipSalvo?.let { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).edit().putString("ip", it).apply() }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val wm = ctx.getSystemService(android.net.wifi.WifiManager::class.java)
         val atual = runCatching { @Suppress("DEPRECATION") wm.connectionInfo?.ssid?.trim('"') }.getOrNull()
         cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-            ?.takeIf { atual == ssid(ctx) }?.let { redeAoVivo = it; situacaoAoVivo = null; return }
+            ?.takeIf { atual == ssid(ctx) }?.let { marcas.put("modo", "wifi_ja_conectado"); marcar("wifi_conectado_ms"); redeAoVivo = it; situacaoAoVivo = null; return }
         if (Build.VERSION.SDK_INT < 29) { situacaoAoVivo = "Ligue o Wi-Fi da câmera nas Configurações do Android."; return }
-        situacaoAoVivo = "Conectando na câmera…"
+        situacaoAoVivo = "Conectando no Wi-Fi da câmera (costuma levar de 5 a 20 s)…"
         val spec = WifiNetworkSpecifier.Builder().setSsid(ssid(ctx)).apply { if (senha(ctx).isNotEmpty()) setWpa2Passphrase(senha(ctx)) }.build()
         val pedido = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).setNetworkSpecifier(spec).build()
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(rede: Network) { principal.post { redeAoVivo = rede; situacaoAoVivo = null } }
+            override fun onAvailable(rede: Network) { principal.post { marcar("wifi_conectado_ms"); redeAoVivo = rede; situacaoAoVivo = null } }
             override fun onLost(rede: Network) { principal.post { if (redeAoVivo == rede) { redeAoVivo = null; situacaoAoVivo = "A conexão com a câmera caiu." } } }
             override fun onUnavailable() { principal.post { cbAoVivo = null; situacaoAoVivo = "Não conectou na câmera (ligada? Wi-Fi da câmera ativo? app da AZDOME fechado no celular?)." } }
         }

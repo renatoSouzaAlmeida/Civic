@@ -447,3 +447,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - a "abertura garantida" (acessibilidade) **nunca tira o CarPlay/Android Auto da frente** (Tlink/zlink, Carlinkit, Autokit, AutoLink, Android Auto…), mesmo que eles se declarem tela inicial;
   - botão **"Liberar da economia de bateria"** em Config. > Ao ligar a multimídia, para o Android não fechar o app depois de horas em segundo plano.
   - **Limite:** o "Ver ao vivo" da câmera usa o Wi-Fi da central, que o CarPlay/AA sem fio também usa: os dois juntos podem derrubar o CarPlay.
+- [x] **Câmera ao vivo funcionando, mas lenta para abrir (01/12/2026, 12:46):** as duas câmeras abriram com imagem. A conexão no Wi-Fi da câmera levou de 5 a 20 s (a primeira tentativa de 12:44 falhou e a segunda conectou). O app agora:
+  - mede cada etapa (Wi-Fi conectado, player criado, primeiro quadro) e envia à nuvem (`civic_relatorios`, tipo `camera_ao_vivo`), para ver onde a demora está;
+  - reduz o buffer inicial do player (o padrão esperava ~2,5 s antes do primeiro quadro);
+  - avisa na tela em qual etapa está.
+- [!] **Comandos HTTP da câmera:** o servidor da câmera (192.168.1.1:80) responde **404 a todos os caminhos** testados (`/?custom=1&cmd=…`, `/DCIM/`…). Ela não usa a API padrão das câmeras Novatek. Ver lista de vídeos, espaço livre e trocar a senha do Wi-Fi pelo app dependem de descobrir a API dela (por exemplo, analisando o tráfego do app da AZDOME); o vídeo ao vivo já funciona.

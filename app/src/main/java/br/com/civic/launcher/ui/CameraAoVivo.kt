@@ -26,6 +26,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import br.com.civic.launcher.CameraCarro
@@ -51,7 +52,10 @@ fun CameraAoVivo(aoFechar: () -> Unit) {
     DisposableEffect(rede, canal) {
         if (rede == null) return@DisposableEffect onDispose { }
         erro = null; tocando = false
-        val player = ExoPlayer.Builder(ctx).build()
+        // Buffer mínimo: o vídeo ao vivo começa com ~0,25 s recebido (o padrão espera 2,5 s antes de mostrar o primeiro quadro).
+        val carga = DefaultLoadControl.Builder().setBufferDurationsMs(500, 2_000, 250, 500).build()
+        val player = ExoPlayer.Builder(ctx).setLoadControl(carga).build()
+        CameraCarro.marcar("player_criado_ms")
         player.setVideoSurfaceView(superficie)
         player.volume = 0f
         val fonte = RtspMediaSource.Factory()
@@ -61,6 +65,7 @@ fun CameraAoVivo(aoFechar: () -> Unit) {
             .createMediaSource(MediaItem.fromUri("rtsp://${CameraCarro.ip(ctx)}/liveRTSP/$canal"))
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(estado: Int) { tocando = estado == Player.STATE_READY }
+            override fun onRenderedFirstFrame() { CameraCarro.marcar("primeiro_quadro_ms"); CameraCarro.enviarTempos(ctx, canal) }
             override fun onPlayerError(e: PlaybackException) { erro = "Sem vídeo: ${e.errorCodeName}" }
         })
         player.setMediaSource(fonte)
@@ -82,7 +87,7 @@ fun CameraAoVivo(aoFechar: () -> Unit) {
             }
             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF111111)), contentAlignment = Alignment.Center) {
                 AndroidView({ superficie }, Modifier.fillMaxSize())
-                val aviso = erro ?: CameraCarro.situacaoAoVivo ?: if (rede != null && !tocando) "Abrindo o vídeo…" else null
+                val aviso = erro ?: CameraCarro.situacaoAoVivo ?: if (rede != null && !tocando) "Wi-Fi conectado. Abrindo o vídeo…" else null
                 if (aviso != null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (erro == null) CircularProgressIndicator(color = Color.White)
                     Text(aviso, color = Color.White, fontSize = 16.sp)
