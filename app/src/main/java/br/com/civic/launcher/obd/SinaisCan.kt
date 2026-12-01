@@ -71,6 +71,11 @@ object RegrasCivicG9 {
         SinalCan.MarchaN to RegraCan("188", 3, 0x0F, 0x04),
         SinalCan.MarchaD to RegraCan("188", 3, 0x0F, 0x08),
     )
+    /**
+     * Candidatas em teste (aplicadas uma vez; o dono confere ao vivo). Cinto do motorista: na mensagem da porta (0x405, byte 2),
+     * o bit 0x04 ficou LIGADO com o cinto desafivelado e DESLIGADO com ele afivelado (capturas de 01/12/2026).
+     */
+    val candidatas: Map<SinalCan, RegraCan> = mapOf(SinalCan.Cinto to RegraCan("405", 2, 0x04, 0x00))
     /** Mensagens enviadas devagar (≈1 vez por segundo): a escuta filtrada precisa esperar mais por elas. */
     val lentas = setOf("405", "305")
 }
@@ -96,9 +101,20 @@ class MapaCan private constructor(ctx: Context) {
             confirmados = confirmados - trocar.keys; errados = errados - trocar.keys
             gravar(); gravarMarcas()
         }
+        // Candidatas (uma vez): entram se o sinal ainda não tem regra, e a marca de errado anterior sai.
+        if (!prefs.getBoolean("candidatas_1", false)) {
+            val novas = RegrasCivicG9.candidatas.filter { (s, _) -> regras[s] == null }
+            regras = regras + novas
+            errados = errados - novas.keys
+            gravar(); gravarMarcas()
+            prefs.edit().putBoolean("candidatas_1", true).apply()
+        }
     }
 
     fun definir(sinal: SinalCan, regra: RegraCan) { regras = regras + (sinal to regra); gravar() }
+
+    /** Tira a marca de errado (ao refazer o passo, para o aprendizado poder propor uma regra de novo). */
+    fun limparErrado(sinal: SinalCan) { if (sinal in errados) { errados = errados - sinal; gravarMarcas() } }
     /** Regras novas do aprendizado: a que mudou perde a confirmação (precisa conferir de novo). */
     fun definirTodas(novas: Map<SinalCan, RegraCan>) {
         val novasUteis = novas.filterKeys { it !in RegrasCivicG9.regras } // os sinais conhecidos não são trocados

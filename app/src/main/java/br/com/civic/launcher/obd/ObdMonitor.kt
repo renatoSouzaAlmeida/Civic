@@ -1146,11 +1146,11 @@ class ObdMonitor private constructor(private val ctx: Context) {
     }
 
     /** Escuta um único ID (filtro do adaptador) por [ms]. Já precisa estar no modo de escuta (ATH1, ATCAF0, ATSP6). */
-    private fun lerId(id: String, ms: Long): List<IntArray>? {
+    private fun lerId(id: String, ms: Long, lentoMs: Long = 1_100): List<IntArray>? {
         enviar("ATCRA$id", 2_000)
         escrever("ATMA")
         // Mensagens lentas (porta, cinto: ≈1 por segundo) precisam de mais tempo para aparecer.
-        Thread.sleep(if (id in RegrasCivicG9.lentas) maxOf(ms, 1_100) else ms)
+        Thread.sleep(if (id in RegrasCivicG9.lentas) maxOf(ms, lentoMs) else ms)
         val texto = synchronized(trava) { resposta.toString() }
         escrever("")
         aguardar(2_000)
@@ -1198,10 +1198,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
             val daVez = ArrayList<String>(prioritarios)
             repeat(minOf(2, rodizio.size)) { daVez += rodizio[(cursor + it) % rodizio.size] }
             cursor = if (rodizio.isEmpty()) 0 else (cursor + 2) % rodizio.size
-            if (lentos.isNotEmpty() && volta % 5 == 0) daVez += lentos
+            if (lentos.isNotEmpty() && volta % 3 == 0) daVez += lentos
             val lidos = HashMap<String, List<IntArray>>()
             val tentados = HashSet<String>()
-            for (id in daVez.distinct()) { tentados += id; lerId(id, 160)?.let { lidos[id] = it } }
+            for (id in daVez.distinct()) { tentados += id; lerId(id, 160, 800)?.let { lidos[id] = it } }
             d = aplicarQuadros(d, regras, lidos, tentados)
             val novo = d
             principal.post { if (!demo) dados = novo }
@@ -1213,8 +1213,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     /** Captura completa do teste guiado: descobre os IDs (3 s sem filtro) e lê cada um com filtro (300 ms por ID). */
     private fun escutarCompleto(): Map<String, List<IntArray>> {
-        val descoberta = escutarCan(3_000, onze = true, nativo = false)
-        val conhecidos = (descoberta.keys + MapaCan.obter(ctx).regras.values.map { it.id } + idsVistos).filter { it.length == 3 }.distinct().sorted().take(40)
+        var descoberta = escutarCan(3_000, onze = true, nativo = false)
+        if (descoberta.isEmpty()) descoberta = escutarCan(3_000, onze = true, nativo = false) // uma segunda chance
+        // As mensagens lentas (cinto e porta) nem sempre aparecem na descoberta de 3 s: sempre entram na leitura filtrada.
+        val conhecidos = (descoberta.keys + MapaCan.obter(ctx).regras.values.map { it.id } + RegrasCivicG9.lentas + idsVistos).filter { it.length == 3 }.distinct().sorted().take(60)
         idsVistos += descoberta.keys.filter { it.length == 3 }
         val filtrado = escutarFiltrado(conhecidos, 300)
         val r = HashMap<String, List<IntArray>>()

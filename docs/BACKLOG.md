@@ -460,3 +460,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - com o **farol baixo ligado, a lanterna também aparece ligada** (a chave passa por ela);
   - novo sinal **Farol de neblina**: passo novo no teste guiado ("com o farol baixo ligado, gire o outro anel para a neblina"), tile no layout Modular + Comandos, teste ao vivo e histórico da viagem (`neblina_s`);
   - os passos de lanterna e farol baixo agora pedem para girar o anel até a posição e parar ali; no aprendizado, os passos de neblina e farol alto contam como "farol ligado" (não confundem a lanterna nem o farol).
+- [x] **Refazer só o que ficou errado + farol alto e cinto (01/12/2026):**
+  - Sinais marcados como **errados ou sem identificação** agora têm o botão **Refazer**, que abre só os passos daquele sinal, cada um com a instrução e o botão Capturar. Quando o app identifica o sinal, aparece a regra e dá para tocar em Testar. Não precisa limpar o teste.
+  - **Farol alto:** a captura de 01/12 (relatório nº 195) veio **vazia**. Novo passo **"Base com farol"** (farol baixo já ligado, em automático ou na posição de farol, sem o alto); o passo do farol alto compara só com ele, como o dono pediu: o único movimento é ligar o farol alto.
+  - **Cinto:** nas capturas de 01/12, a mensagem 0x405 byte 2 teve o bit 0x04 ligado com o cinto desafivelado (base e porta) e desligado com o cinto afivelado. Entrou como **candidata** (a conferir): o app marca "afivelado" quando esse bit está desligado. A tela já deixa testar.
+  - A captura do teste guiado agora lê sempre as mensagens lentas (cinto e porta, 0x305 e 0x405), tenta duas vezes a descoberta quando vem vazia e passa a ler até 60 IDs (antes 40). Na tela de comandos, porta e cinto são lidos a cada 3 voltas (antes 5).

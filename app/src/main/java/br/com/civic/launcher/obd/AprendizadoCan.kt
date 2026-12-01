@@ -15,12 +15,13 @@ object AprendizadoCan {
         Spec(SinalCan.SetaEsquerda, listOf(PassoAnalise.SetaEsquerda), setOf(PassoAnalise.SetaEsquerda, PassoAnalise.Alerta), true),
         Spec(SinalCan.SetaDireita, listOf(PassoAnalise.SetaDireita), setOf(PassoAnalise.SetaDireita, PassoAnalise.Alerta), true),
         // Chave de luzes em sequência (lanterna → farol → neblina): em cada posição as anteriores também estão ligadas.
-        Spec(SinalCan.Farolete, listOf(PassoAnalise.Farolete), setOf(PassoAnalise.Farolete, PassoAnalise.FarolBaixo, PassoAnalise.FarolAlto, PassoAnalise.Neblina), false),
-        Spec(SinalCan.Farol, listOf(PassoAnalise.FarolBaixo), setOf(PassoAnalise.FarolBaixo, PassoAnalise.FarolAlto, PassoAnalise.Neblina), false),
+        Spec(SinalCan.Farolete, listOf(PassoAnalise.Farolete), setOf(PassoAnalise.Farolete, PassoAnalise.FarolBaixo, PassoAnalise.BaseFarol, PassoAnalise.FarolAlto, PassoAnalise.Neblina), false),
+        Spec(SinalCan.Farol, listOf(PassoAnalise.FarolBaixo), setOf(PassoAnalise.FarolBaixo, PassoAnalise.BaseFarol, PassoAnalise.FarolAlto, PassoAnalise.Neblina), false),
         // Neblina só funciona com o farol baixo ligado: compara só com o passo do farol baixo.
-        Spec(SinalCan.Neblina, listOf(PassoAnalise.Neblina), setOf(PassoAnalise.Neblina), false, contra = setOf(PassoAnalise.FarolBaixo)),
+        Spec(SinalCan.Neblina, listOf(PassoAnalise.Neblina), setOf(PassoAnalise.Neblina), false, contra = setOf(PassoAnalise.BaseFarol, PassoAnalise.FarolBaixo)),
         // Farol alto só funciona com o farol baixo ligado: compara só com o passo do farol baixo.
-        Spec(SinalCan.FarolAlto, listOf(PassoAnalise.FarolAlto), setOf(PassoAnalise.FarolAlto), false, contra = setOf(PassoAnalise.FarolBaixo)),
+        // Compara com a "Base com farol" (mesmo farol ligado, sem o alto); se ela não existir, com o passo do farol baixo.
+        Spec(SinalCan.FarolAlto, listOf(PassoAnalise.FarolAlto), setOf(PassoAnalise.FarolAlto), false, contra = setOf(PassoAnalise.BaseFarol, PassoAnalise.FarolBaixo)),
         Spec(SinalCan.Freio, listOf(PassoAnalise.Freio), setOf(PassoAnalise.Freio, PassoAnalise.MarchaR, PassoAnalise.MarchaN, PassoAnalise.MarchaD, PassoAnalise.MarchaP), false),
         Spec(SinalCan.Porta, listOf(PassoAnalise.Porta), setOf(PassoAnalise.Porta), false),
         Spec(SinalCan.Cinto, listOf(PassoAnalise.Cinto), setOf(PassoAnalise.Cinto), false),

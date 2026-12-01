@@ -105,6 +105,8 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
             Text("Progresso: $certos certo(s) · $errados errado(s) · ${faltam.size} a testar de ${todosSinaisTeste.size}", color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             faltam.firstOrNull { mapa.regras[it] != null }?.let { prox -> Text("Próximo sugerido: ${prox.rotulo}", color = Cores.Destaque, fontSize = 14.sp) }
             var testando by remember { mutableStateOf<br.com.civic.launcher.obd.SinalCan?>(null) }
+            var refazendo by remember { mutableStateOf<br.com.civic.launcher.obd.SinalCan?>(null) }
+            refazendo?.let { alvo -> RefazerPasso(obd, a, alvo) { refazendo = null } }
             testando?.let { alvo -> TesteSinalAoVivo(obd, alvo, todosSinaisTeste) { ok -> if (ok != null) { mapa.conferir(alvo, ok); a.registrarConferencia() }; testando = null } }
             // Enquanto esta tela está aberta, o leitor também lê os sinais ainda não conferidos (com o carro parado).
             DisposableEffect(Unit) { obd.leituraAoVivo = true; onDispose { obd.leituraAoVivo = false } }
@@ -140,9 +142,12 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                             fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            when { r == null && errado -> "marcado como errado: refaça o passo no teste guiado"; r == null -> "não identificado (refaça o passo)"; agora == null -> r.texto + " · aguardando leitura…"; agora -> r.texto + " · LIGADO agora"; else -> r.texto + " · desligado agora" },
+                            when { r == null && errado -> "marcado como errado: toque em Refazer para capturar só este passo"; r == null -> "ainda não identificado: toque em Refazer para capturar só este passo"; agora == null -> r.texto + " · aguardando leitura…"; agora -> r.texto + " · LIGADO agora"; else -> r.texto + " · desligado agora" },
                             color = Cores.TextoSuave, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                         )
+                    }
+                    if (r == null) {
+                        BotaoPilula("Refazer", Icons.Filled.Hearing) { refazendo = s }
                     }
                     if (r != null) {
                         BotaoPilula("Testar", Icons.Filled.Hearing) { testando = s }
@@ -352,5 +357,62 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
             }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { aoTerminar(null) }) { Text(if (fase == 3) "Fechar sem marcar" else "Cancelar", fontSize = 18.sp) } },
+    )
+}
+
+
+/** Passos do teste guiado que alimentam cada sinal (o que refazer quando o sinal fica errado ou sem identificação). */
+private fun passosDe(s: br.com.civic.launcher.obd.SinalCan): List<PassoAnalise> = when (s) {
+    br.com.civic.launcher.obd.SinalCan.SetaEsquerda -> listOf(PassoAnalise.SetaEsquerda)
+    br.com.civic.launcher.obd.SinalCan.SetaDireita -> listOf(PassoAnalise.SetaDireita)
+    br.com.civic.launcher.obd.SinalCan.Alerta -> listOf(PassoAnalise.Alerta)
+    br.com.civic.launcher.obd.SinalCan.Farolete -> listOf(PassoAnalise.Farolete)
+    br.com.civic.launcher.obd.SinalCan.Farol -> listOf(PassoAnalise.FarolBaixo)
+    br.com.civic.launcher.obd.SinalCan.FarolAlto -> listOf(PassoAnalise.BaseFarol, PassoAnalise.FarolAlto)
+    br.com.civic.launcher.obd.SinalCan.Neblina -> listOf(PassoAnalise.BaseFarol, PassoAnalise.Neblina)
+    br.com.civic.launcher.obd.SinalCan.Freio -> listOf(PassoAnalise.Freio)
+    br.com.civic.launcher.obd.SinalCan.Porta -> listOf(PassoAnalise.Base, PassoAnalise.Porta)
+    br.com.civic.launcher.obd.SinalCan.Cinto -> listOf(PassoAnalise.Base, PassoAnalise.Cinto)
+    br.com.civic.launcher.obd.SinalCan.MarchaP -> listOf(PassoAnalise.MarchaP)
+    br.com.civic.launcher.obd.SinalCan.MarchaR -> listOf(PassoAnalise.MarchaR)
+    br.com.civic.launcher.obd.SinalCan.MarchaN -> listOf(PassoAnalise.MarchaN)
+    br.com.civic.launcher.obd.SinalCan.MarchaD -> listOf(PassoAnalise.MarchaD)
+    br.com.civic.launcher.obd.SinalCan.ArCondicionado -> listOf(PassoAnalise.ArDesligado, PassoAnalise.ArLigado)
+    br.com.civic.launcher.obd.SinalCan.Piloto -> listOf(PassoAnalise.Cruzeiro)
+}
+
+/**
+ * Refaz só os passos de um sinal (sem limpar o teste): mostra a instrução de cada passo com o botão Capturar. Quando o app
+ * identificar o sinal, aparece a regra nova e dá para tocar em Testar.
+ */
+@Composable
+private fun RefazerPasso(obd: ObdMonitor, a: AnaliseAdaptador, sinal: br.com.civic.launcher.obd.SinalCan, aoFechar: () -> Unit) {
+    val mapa = remember { br.com.civic.launcher.obd.MapaCan.obter(androidx.compose.ui.platform.LocalContext.current) }
+    val passos = passosDe(sinal)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Refazer: ${sinal.rotulo}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Só estes passos precisam ser refeitos. Carro parado, motor ligado, freio de mão puxado.", fontSize = 15.sp)
+                passos.forEachIndexed { i, p ->
+                    val cap = a.capturas[p]
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${i + 1}. ${p.rotulo}" + when { cap == null -> ""; cap.isEmpty() -> "   ⚠ vazio"; else -> "   ✓ capturado" }, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(p.instrucao, fontSize = 15.sp)
+                        BotaoPilula(if (a.ocupado) "Aguarde…" else "Capturar (~15 s)", Icons.Filled.Hearing, Modifier.fillMaxWidth()) {
+                            if (!a.ocupado) { mapa.limparErrado(sinal); obd.pedirAnalise(p.chave) }
+                        }
+                    }
+                }
+                a.situacao?.let { Text(it, fontSize = 14.sp, color = Cores.Destaque) }
+                val r = mapa.regras[sinal]
+                Text(
+                    if (r != null) "✓ Identificado: ${r.texto}. Feche esta janela e toque em Testar." else "Ainda sem identificação: faça os passos acima na ordem.",
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (r != null) Cores.Ok else Cores.TextoSuave,
+                )
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = aoFechar) { Text("Fechar", fontSize = 18.sp) } },
     )
 }
