@@ -41,6 +41,7 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
         // ---- Faróis
         if (d.farol != null) { disponivel("farol"); if (d.farol) soma("farol_baixo_ms", dt) }
         if (d.farolete != null) { disponivel("lanterna"); if (d.farolete) soma("lanterna_ms", dt) }
+        if (d.neblina != null) { disponivel("neblina"); if (d.neblina) soma("neblina_ms", dt) }
         if (d.farolAlto != null) { disponivel("farol_alto"); if (d.farolAlto) { soma("farol_alto_ms", dt); if (!altoAntes) mais1("farol_alto_vezes") }; altoAntes = d.farolAlto }
         if (andando && d.farol == false && d.farolete != true && d.farolAlto != true) soma("andando_sem_farol_ms", dt)
         // ---- Cinto (motorista: o Civic 2012 só informa o do motorista na rede) e porta

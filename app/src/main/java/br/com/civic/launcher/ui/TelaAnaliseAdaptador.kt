@@ -118,30 +118,8 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                 "ID 13C · byte 1 · máscara 80 = 80" to "duvidoso", "ID 156 · byte 1 · máscara 02 = 00" to "provavelmente errado",
             )
             val d = obd.dados
-            val todos = listOf(
-                br.com.civic.launcher.obd.SinalCan.SetaEsquerda, br.com.civic.launcher.obd.SinalCan.SetaDireita, br.com.civic.launcher.obd.SinalCan.Farolete,
-                br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Freio,
-                br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
-                br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD,
-                br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto,
-            )
-            fun vivo(s: br.com.civic.launcher.obd.SinalCan): Boolean? = when (s) {
-                br.com.civic.launcher.obd.SinalCan.SetaEsquerda -> d.setaEsquerda
-                br.com.civic.launcher.obd.SinalCan.SetaDireita -> d.setaDireita
-                br.com.civic.launcher.obd.SinalCan.Farolete -> d.farolete
-                br.com.civic.launcher.obd.SinalCan.Farol -> d.farol
-                br.com.civic.launcher.obd.SinalCan.FarolAlto -> d.farolAlto
-                br.com.civic.launcher.obd.SinalCan.Freio -> d.freio
-                br.com.civic.launcher.obd.SinalCan.Porta -> d.porta
-                br.com.civic.launcher.obd.SinalCan.Cinto -> d.cinto
-                br.com.civic.launcher.obd.SinalCan.MarchaP -> d.marcha?.let { it == 'P' }
-                br.com.civic.launcher.obd.SinalCan.MarchaR -> d.marcha?.let { it == 'R' }
-                br.com.civic.launcher.obd.SinalCan.MarchaN -> d.marcha?.let { it == 'N' }
-                br.com.civic.launcher.obd.SinalCan.MarchaD -> d.marcha?.let { it == 'D' }
-                br.com.civic.launcher.obd.SinalCan.ArCondicionado -> d.arCondicionado
-                br.com.civic.launcher.obd.SinalCan.Piloto -> d.pilotoAutomatico
-                else -> null
-            }
+            val todos = todosSinaisTeste
+            fun vivo(s: br.com.civic.launcher.obd.SinalCan): Boolean? = estadoSinal(d, s)
             todos.forEach { s ->
                 val r = mapa.regras[s]
                 val conferido = s in mapa.confirmados
@@ -226,7 +204,7 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
 /** Sinais da conferência ao vivo, na ordem da tela. */
 internal val todosSinaisTeste = listOf(
     br.com.civic.launcher.obd.SinalCan.SetaEsquerda, br.com.civic.launcher.obd.SinalCan.SetaDireita, br.com.civic.launcher.obd.SinalCan.Farolete,
-    br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Freio,
+    br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Neblina, br.com.civic.launcher.obd.SinalCan.Freio,
     br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
     br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD,
     br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto,
@@ -239,6 +217,7 @@ internal fun estadoSinal(d: br.com.civic.launcher.obd.DadosObd, s: br.com.civic.
     br.com.civic.launcher.obd.SinalCan.Farolete -> d.farolete
     br.com.civic.launcher.obd.SinalCan.Farol -> d.farol
     br.com.civic.launcher.obd.SinalCan.FarolAlto -> d.farolAlto
+    br.com.civic.launcher.obd.SinalCan.Neblina -> d.neblina
     br.com.civic.launcher.obd.SinalCan.Freio -> d.freio
     br.com.civic.launcher.obd.SinalCan.Porta -> d.porta
     br.com.civic.launcher.obd.SinalCan.Cinto -> d.cinto
@@ -254,9 +233,10 @@ internal fun estadoSinal(d: br.com.civic.launcher.obd.DadosObd, s: br.com.civic.
 private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (s) {
     br.com.civic.launcher.obd.SinalCan.SetaEsquerda -> "Ligue a seta para a ESQUERDA"
     br.com.civic.launcher.obd.SinalCan.SetaDireita -> "Ligue a seta para a DIREITA"
-    br.com.civic.launcher.obd.SinalCan.Farolete -> "Ligue a LANTERNA (só a lanterna)"
-    br.com.civic.launcher.obd.SinalCan.Farol -> "Ligue o FAROL BAIXO"
+    br.com.civic.launcher.obd.SinalCan.Farolete -> "Gire o anel de luzes para a LANTERNA (primeira posição)"
+    br.com.civic.launcher.obd.SinalCan.Farol -> "Gire o anel de luzes até o FAROL BAIXO (passa pela lanterna)"
     br.com.civic.launcher.obd.SinalCan.FarolAlto -> "Com o farol baixo já ligado, ligue o FAROL ALTO (luz azul no painel)"
+    br.com.civic.launcher.obd.SinalCan.Neblina -> "Com o farol baixo ligado, gire o outro anel para o FAROL DE NEBLINA"
     br.com.civic.launcher.obd.SinalCan.Freio -> "PISE no freio e segure"
     br.com.civic.launcher.obd.SinalCan.Porta -> "ABRA a porta do motorista"
     br.com.civic.launcher.obd.SinalCan.Cinto -> "AFIVELE o cinto do motorista"
@@ -290,7 +270,7 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
     // Mudanças esperadas junto: marchas mudam entre si e pedem o pé no freio; farol alto liga o baixo; seta pode acender o alerta.
     val toleradas = when (alvo) {
         in marchas -> marchas + br.com.civic.launcher.obd.SinalCan.Freio
-        br.com.civic.launcher.obd.SinalCan.FarolAlto -> setOf(br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.Farolete)
+        br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Neblina -> setOf(br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.Farolete)
         br.com.civic.launcher.obd.SinalCan.Farol -> setOf(br.com.civic.launcher.obd.SinalCan.Farolete)
         else -> emptySet()
     } + alvo + br.com.civic.launcher.obd.SinalCan.Alerta
@@ -349,7 +329,7 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
                         "1. Deixe o carro na posição de referência (motor ligado, parado, freio de mão puxado, tudo desligado" +
                             (when (alvo) {
                                 br.com.civic.launcher.obd.SinalCan.MarchaP -> ", alavanca em D com o pé no freio"
-                                br.com.civic.launcher.obd.SinalCan.FarolAlto -> ", alavanca em P e o FAROL BAIXO LIGADO"
+                                br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Neblina -> ", alavanca em P e o FAROL BAIXO LIGADO"
                                 else -> ", alavanca em P"
                             }) + ").\n2. Toque em Começar e faça o comando que aparecer.",
                         fontSize = 16.sp,

@@ -74,6 +74,7 @@ data class DadosObd(
     val cinto: Boolean? = null,
     val porta: Boolean? = null,
     val arCondicionado: Boolean? = null,
+    val neblina: Boolean? = null,
     /** Posição da alavanca: 'P', 'R', 'N' ou 'D'. */
     val marcha: Char? = null,
 )
@@ -1252,8 +1253,11 @@ class ObdMonitor private constructor(private val ctx: Context) {
             ativo(SinalCan.MarchaP) == true -> 'P'
             else -> d.marcha
         }
+        // A chave de luzes é em sequência (lanterna → farol → neblina): com o farol ligado, a lanterna também está.
+        val farolNovo = ativo(SinalCan.Farol) ?: d.farol
+        val fareteNovo = ativo(SinalCan.Farolete) ?: d.farolete
         return d.copy(
-            farol = ativo(SinalCan.Farol) ?: d.farol, farolete = ativo(SinalCan.Farolete) ?: d.farolete,
+            farol = farolNovo, farolete = if (farolNovo == true) true else fareteNovo, neblina = ativo(SinalCan.Neblina) ?: d.neblina,
             setaEsquerda = esq ?: d.setaEsquerda, setaDireita = dir ?: d.setaDireita,
             alerta = ativo(SinalCan.Alerta) ?: (if (esq != null && dir != null) esq && dir else d.alerta),
             pilotoAutomatico = ativo(SinalCan.Piloto) ?: d.pilotoAutomatico,

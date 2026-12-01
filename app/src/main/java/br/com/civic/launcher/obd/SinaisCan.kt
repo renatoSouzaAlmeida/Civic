@@ -10,7 +10,7 @@ import org.json.JSONObject
 enum class SinalCan(val rotulo: String) {
     Farol("Farol"), Farolete("Farolete"), SetaEsquerda("Seta esquerda"), SetaDireita("Seta direita"),
     Alerta("Pisca-alerta"), Piloto("Piloto automático"),
-    FarolAlto("Farol alto"), Freio("Freio"), Cinto("Cinto"), Porta("Porta"),
+    FarolAlto("Farol alto"), Neblina("Farol de neblina"), Freio("Freio"), Cinto("Cinto"), Porta("Porta"),
     MarchaP("Marcha P"), MarchaR("Marcha R"), MarchaN("Marcha N"), MarchaD("Marcha D"),
     ArCondicionado("Ar-condicionado"),
 }

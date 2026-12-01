@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MeetingRoom
@@ -74,7 +75,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
             Column(Modifier.weight(1f).fillMaxWidth().cartaoSuave().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Comandos do carro", color = Cores.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("✓ conferido · a conferir (teste na aba Análise) · não mapeado", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
+                    Text("Luzes em sequência: lanterna → farol → neblina", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("Seta esquerda", d.setaEsquerda, mapeado(SinalCan.SetaEsquerda), conferido(SinalCan.SetaEsquerda), "LIGADA", "desligada", true, Modifier.weight(1f).fillMaxHeight()) { c, m ->
@@ -94,14 +95,17 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                     Tile("Farol baixo", d.farol, mapeado(SinalCan.Farol), conferido(SinalCan.Farol), "LIGADO", "desligado", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(painterResource(R.drawable.ic_farol), null, tint = c, modifier = m)
                     }
+                    Tile("Neblina", d.neblina, mapeado(SinalCan.Neblina), conferido(SinalCan.Neblina), "LIGADO", "desligado", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
+                        Icon(Icons.Filled.Cloud, null, tint = c, modifier = m)
+                    }
                     Tile("Farol alto", d.farolAlto, mapeado(SinalCan.FarolAlto), conferido(SinalCan.FarolAlto), "LIGADO", "desligado", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.Lightbulb, null, tint = c, modifier = m)
                     }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("Freio", d.freio, mapeado(SinalCan.Freio), conferido(SinalCan.Freio), "PISADO", "solto", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.Stop, null, tint = c, modifier = m)
                     }
-                }
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("Cinto", d.cinto, mapeado(SinalCan.Cinto), conferido(SinalCan.Cinto), "AFIVELADO", "solto", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.EventSeat, null, tint = c, modifier = m)
                     }
@@ -201,7 +205,7 @@ private fun Tile(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         icone(cor, Modifier.size(36.dp).graphicsLayer { alpha = pisca?.value ?: 1f })
-        Text(titulo, color = Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(titulo, color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Text(
             when { !mapeado -> "não mapeado"; estado == null -> "sem leitura"; estado == true -> textoLigado; else -> textoDesligado },
             color = if (ligado) Cores.Ok else Cores.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
