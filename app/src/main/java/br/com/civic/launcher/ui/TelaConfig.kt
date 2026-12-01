@@ -206,6 +206,14 @@ fun TelaConfig() {
                         runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 }
+                val semEconomia = remember { runCatching { ctx.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false) }
+                if (!semEconomia) {
+                    Text("Para o monitoramento continuar com o CarPlay / Android Auto na frente por horas, libere o app da economia de bateria do Android.", color = Cores.TextoSuave, fontSize = 13.sp)
+                    BotaoPilula("Liberar da economia de bateria", Icons.Filled.Layers, Modifier.fillMaxWidth()) {
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    }
+                }
                 if (!android.provider.Settings.canDrawOverlays(ctx)) {
                     Text("Falta a permissão \"Sobrepor a outros apps\": sem ela o Android não deixa o launcher se abrir sozinho.", color = Cores.Texto, fontSize = 13.sp)
                     BotaoPilula("Permitir sobrepor a outros apps", Icons.Filled.Layers, Modifier.fillMaxWidth()) {

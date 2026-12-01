@@ -443,3 +443,7 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - exige subida de 12 pontos ou mais;
     - a subida vira um candidato, e o abastecimento só é registrado se o nível continuar alto **depois de 3 km rodados**.
   - **Farol alto:** só funciona com o farol baixo ligado. O passo do teste guiado e o teste ao vivo agora pedem o farol baixo primeiro, e o aprendizado compara só com o passo do farol baixo.
+- [x] **Launcher com CarPlay / Android Auto (01/12/2026):** o monitoramento roda em segundo plano (serviço fixo com GPS, OBD, viagem, estacionamento, telemetria e vigia da nuvem), então continua com o CarPlay/AA na frente. Ajustes:
+  - a "abertura garantida" (acessibilidade) **nunca tira o CarPlay/Android Auto da frente** (Tlink/zlink, Carlinkit, Autokit, AutoLink, Android Auto…), mesmo que eles se declarem tela inicial;
+  - botão **"Liberar da economia de bateria"** em Config. > Ao ligar a multimídia, para o Android não fechar o app depois de horas em segundo plano.
+  - **Limite:** o "Ver ao vivo" da câmera usa o Wi-Fi da central, que o CarPlay/AA sem fio também usa: os dois juntos podem derrubar o CarPlay.
