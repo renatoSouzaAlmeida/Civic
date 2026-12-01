@@ -414,3 +414,16 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - quanto tempo levou para falhar.
   - Ela também usa a conexão feita à mão: se a central já estiver no Wi-Fi da câmera, testa direto.
   - A tela diz o motivo provável: sem 5 GHz, trocar a câmera para 2,4G; recusa na hora, ligar à mão.
+- [x] **Sinais identificados com certeza (01/12/2026):** as capturas filtradas do relatório nº 115 vieram limpas e seguem o padrão das mensagens da Honda:
+  - **setas:** 0x294 byte 0 (esquerda 0x20, direita 0x40);
+  - **luzes:** 0x1A6 byte 0 (lanterna = 1, farol baixo = 2);
+  - **A/C:** 0x1A6 byte 2 bit 0x40;
+  - **piloto automático (botão principal):** 0x1A6 byte 5 bit 0x80;
+  - **freio:** 0x17C byte 4 bit 0x01;
+  - **porta do motorista:** 0x405 byte 1 bit 0x02 (mensagem lenta, ~1 por segundo);
+  - **câmbio:** 0x188 byte 3 (01 P, 02 R, 04 N, 08 D).
+  - Ficam fixos (`RegrasCivicG9`); o aprendizado não os troca. **Ainda sem sinal:** cinto (0x305 não mudou ao afivelar) e farol alto. O pisca-alerta sai das duas setas acesas juntas.
+  - **Por que o teste ao vivo acusava outros itens:** a leitura tratava "mensagem não apareceu na escuta" como "desligado", e mensagens lentas, como a do cinto e a da porta, ficavam piscando sozinhas. Além disso, regras aprendidas erradas (cinto em 0x42D, piloto em 0x3D7) mudavam com ruído. Correções:
+    - sem leitura nova, o sinal mantém o valor anterior;
+    - mensagens lentas são escutadas por mais tempo;
+    - no teste, "mudou junto" só conta para sinais confiáveis e quando se repete em 2 leituras seguidas.

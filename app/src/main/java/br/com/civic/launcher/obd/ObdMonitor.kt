@@ -1133,7 +1133,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
         for (id in ids.filter { it.length == 3 }) {
             enviar("ATCRA$id", 2_000)
             escrever("ATMA")
-            Thread.sleep(msPorId)
+            // Mensagens lentas (porta, cinto: ≈1 por segundo) precisam de mais tempo para aparecer.
+            Thread.sleep(if (id in RegrasCivicG9.lentas) maxOf(msPorId, 1_100) else msPorId)
             val texto = synchronized(trava) { resposta.toString() }
             escrever("")
             aguardar(2_000)
@@ -1166,8 +1167,12 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private fun aplicarCan(d: DadosObd, regras: Map<SinalCan, RegraCan>): DadosObd {
         // Lê só os IDs das regras, cada um com filtro (leitura completa: ID ausente = sinal desligado de verdade).
         val quadros = escutarFiltrado(regras.values.map { it.id }.distinct(), 250)
-        // Sem nenhum quadro, a escuta falhou: desconhecido.
-        fun ativo(s: SinalCan): Boolean? = regras[s]?.let { r -> if (quadros.isEmpty()) null else quadros[r.id]?.any { r.ativo(it) } ?: false }
+        // ID que não apareceu na escuta = sem leitura nova (mantém o valor anterior), não "desligado": senão o sinal piscava
+        // sozinho entre ligado e desligado. Só a regra de presença (o ID só existe com o sinal ligado) vale desligado.
+        fun ativo(s: SinalCan): Boolean? = regras[s]?.let { r ->
+            val q = quadros[r.id]
+            when { q != null -> q.any { r.ativo(it) }; r.mascara == 0 && quadros.isNotEmpty() -> false; else -> null }
+        }
         val esq = ativo(SinalCan.SetaEsquerda); val dir = ativo(SinalCan.SetaDireita)
         val marcha = when {
             regras.keys.none { it.name.startsWith("Marcha") } || quadros.isEmpty() -> d.marcha
@@ -1175,7 +1180,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             ativo(SinalCan.MarchaN) == true -> 'N'
             ativo(SinalCan.MarchaD) == true -> 'D'
             ativo(SinalCan.MarchaP) == true -> 'P'
-            else -> null
+            else -> d.marcha
         }
         return d.copy(
             farol = ativo(SinalCan.Farol) ?: d.farol, farolete = ativo(SinalCan.Farolete) ?: d.farolete,

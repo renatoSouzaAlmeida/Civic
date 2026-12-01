@@ -51,6 +51,30 @@ object SinaisCan {
     }
 }
 
+/**
+ * Sinais já identificados com certeza neste Civic G9 (2012), conferidos nas capturas filtradas de 30/11/2026 e iguais
+ * ao padrão das mensagens da Honda: seta (0x294), luzes, A/C e piloto automático (0x1A6), freio (0x17C), porta (0x405) e
+ * câmbio (0x188, byte 3: 01 P, 02 R, 04 N, 08 D). Valem sempre; o aprendizado do teste guiado não os substitui.
+ */
+object RegrasCivicG9 {
+    val regras: Map<SinalCan, RegraCan> = mapOf(
+        SinalCan.SetaEsquerda to RegraCan("294", 0, 0x20, 0x20),
+        SinalCan.SetaDireita to RegraCan("294", 0, 0x40, 0x40),
+        SinalCan.Farolete to RegraCan("1A6", 0, 0x03, 0x01),
+        SinalCan.Farol to RegraCan("1A6", 0, 0x02, 0x02),
+        SinalCan.ArCondicionado to RegraCan("1A6", 2, 0x40, 0x40),
+        SinalCan.Piloto to RegraCan("1A6", 5, 0x80, 0x80),
+        SinalCan.Freio to RegraCan("17C", 4, 0x01, 0x01),
+        SinalCan.Porta to RegraCan("405", 1, 0x02, 0x02),
+        SinalCan.MarchaP to RegraCan("188", 3, 0x0F, 0x01),
+        SinalCan.MarchaR to RegraCan("188", 3, 0x0F, 0x02),
+        SinalCan.MarchaN to RegraCan("188", 3, 0x0F, 0x04),
+        SinalCan.MarchaD to RegraCan("188", 3, 0x0F, 0x08),
+    )
+    /** Mensagens enviadas devagar (≈1 vez por segundo): a escuta filtrada precisa esperar mais por elas. */
+    val lentas = setOf("405", "305")
+}
+
 /** Regras escolhidas pelo usuário, guardadas no aparelho. */
 class MapaCan private constructor(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("sinais_can", Context.MODE_PRIVATE)
@@ -64,18 +88,29 @@ class MapaCan private constructor(ctx: Context) {
     var errados by mutableStateOf(prefs.getStringSet("errados", emptySet())!!.mapNotNull { n -> SinalCan.entries.firstOrNull { it.name == n } }.toSet())
         private set
 
+    init {
+        // Sinais conhecidos do Civic G9: entram (ou substituem uma regra aprendida diferente, que perde a marcação).
+        val trocar = RegrasCivicG9.regras.filter { (s, r) -> regras[s] != r }
+        if (trocar.isNotEmpty()) {
+            regras = regras + trocar
+            confirmados = confirmados - trocar.keys; errados = errados - trocar.keys
+            gravar(); gravarMarcas()
+        }
+    }
+
     fun definir(sinal: SinalCan, regra: RegraCan) { regras = regras + (sinal to regra); gravar() }
     /** Regras novas do aprendizado: a que mudou perde a confirmação (precisa conferir de novo). */
     fun definirTodas(novas: Map<SinalCan, RegraCan>) {
-        val mudaram = novas.filter { (s, r) -> regras[s] != r }.keys
-        regras = regras + novas.filterKeys { it !in errados }
+        val novasUteis = novas.filterKeys { it !in RegrasCivicG9.regras } // os sinais conhecidos não são trocados
+        val mudaram = novasUteis.filter { (s, r) -> regras[s] != r }.keys
+        regras = regras + novasUteis.filterKeys { it !in errados }
         if (mudaram.isNotEmpty()) { confirmados = confirmados - mudaram; gravarMarcas() }
         gravar()
     }
     /** Resultado do teste ao vivo: confere (passa a valer) ou errado (sai). */
     fun conferir(sinal: SinalCan, ok: Boolean) {
         if (ok) { confirmados = confirmados + sinal; errados = errados - sinal }
-        else { confirmados = confirmados - sinal; errados = errados + sinal; regras = regras - sinal; gravar() }
+        else { confirmados = confirmados - sinal; errados = errados + sinal; if (sinal !in RegrasCivicG9.regras) { regras = regras - sinal; gravar() } }
         gravarMarcas()
     }
     /** Novo teste guiado: começa sem marcas de errado. */

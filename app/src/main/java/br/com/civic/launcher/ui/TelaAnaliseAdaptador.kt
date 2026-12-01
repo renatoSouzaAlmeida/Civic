@@ -155,10 +155,10 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                         ).border(1.dp, Cores.Borda, androidx.compose.foundation.shape.CircleShape),
                     )
                     Column(Modifier.weight(1f)) {
-                        val nota = r?.let { avaliacao[it.texto] }
+                        val nota = if (r != null && br.com.civic.launcher.obd.RegrasCivicG9.regras[s] == r) "identificado (padrão Honda): só falta testar" else r?.let { avaliacao[it.texto] }
                         Text(
                             s.rotulo + when { conferido -> "  ✓ conferido"; errado -> "  ✗ errado"; nota != null -> "  · $nota"; else -> "" },
-                            color = when { conferido -> Cores.Ok; errado -> Cores.Vermelho; nota == "provável" -> Cores.Destaque; else -> Cores.Texto },
+                            color = when { conferido -> Cores.Ok; errado -> Cores.Vermelho; nota == "provável" || nota?.startsWith("identificado") == true -> Cores.Destaque; else -> Cores.Texto },
                             fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         )
                         Text(
@@ -300,6 +300,10 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
     var restante by remember { mutableIntStateOf(25) }
     val outros = remember { mutableStateMapOf<br.com.civic.launcher.obd.SinalCan, Boolean>() }
     var inicial by remember { mutableStateOf<Map<br.com.civic.launcher.obd.SinalCan, Boolean?>>(emptyMap()) }
+    val seguidas = remember { HashMap<br.com.civic.launcher.obd.SinalCan, Int>() }
+    val ultimaLeitura = remember { arrayOfNulls<Any>(1) }
+    val ctxT = androidx.compose.ui.platform.LocalContext.current
+    val confiaveis = remember { br.com.civic.launcher.obd.MapaCan.obter(ctxT).confirmados }
 
     LaunchedEffect(fase) {
         if (fase == 1 || fase == 2) {
@@ -309,7 +313,15 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
             var visto = false
             while (System.currentTimeMillis() < fim) {
                 val d = obd.dados
-                todos.filter { it !in toleradas }.forEach { o -> val v = estadoSinal(d, o); if (v != null && inicial[o] != null && v != inicial[o]) outros[o] = v }
+                // Outro sinal "mudou junto" só se for um sinal confiável (conhecido do Civic ou já conferido) e se a mudança
+                // aparecer em 2 leituras seguidas (uma leitura isolada pode ser ruído).
+                if (d !== ultimaLeitura[0]) {
+                    ultimaLeitura[0] = d
+                    todos.filter { it !in toleradas && (it in br.com.civic.launcher.obd.RegrasCivicG9.regras || it in confiaveis) }.forEach { o ->
+                        val v = estadoSinal(d, o)
+                        if (v != null && inicial[o] != null && v != inicial[o]) { seguidas[o] = (seguidas[o] ?: 0) + 1; if ((seguidas[o] ?: 0) >= 2) outros[o] = v } else seguidas[o] = 0
+                    }
+                }
                 if (estadoSinal(d, alvo) == quer) { visto = true; break }
                 restante = ((fim - System.currentTimeMillis()) / 1000).toInt()
                 kotlinx.coroutines.delay(300)
@@ -348,7 +360,7 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
         confirmButton = {
             when (fase) {
                 0 -> androidx.compose.material3.TextButton(onClick = {
-                    inicial = todos.associateWith { estadoSinal(obd.dados, it) }; outros.clear()
+                    inicial = todos.associateWith { estadoSinal(obd.dados, it) }; outros.clear(); seguidas.clear()
                     if (estadoSinal(obd.dados, alvo) == true) { resultado = false; detalhe = "O sinal já está aceso na posição de referência: está ERRADO (ou falta voltar à referência)."; fase = 3 } else fase = 1
                 }) { Text("Começar", fontSize = 18.sp) }
                 3 -> androidx.compose.material3.TextButton(onClick = { aoTerminar(resultado) }) { Text(if (resultado == true) "Marcar como certo" else "Marcar como errado", fontSize = 18.sp) }

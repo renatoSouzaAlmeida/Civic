@@ -39,13 +39,9 @@ object AprendizadoCan {
      * byte 2 com o bit 80 = D; byte 0 com o bit 04 = R; senão P ou N. Null = a captura não tem essa mensagem.
      */
     fun marchaDoPasso(cap: Map<String, List<Set<Int>>>?): Char? {
-        val m = cap?.get("188") ?: return null
-        val b0 = m.getOrNull(0).orEmpty(); val b2 = m.getOrNull(2).orEmpty()
-        return when {
-            b2.isNotEmpty() && b2.all { it and 0x80 != 0 } -> 'D'
-            b0.isNotEmpty() && b0.all { it and 0x04 != 0 } -> 'R'
-            else -> 'P' // P ou N (as duas ficam iguais nessa mensagem)
-        }
+        // Byte 3 da 0x188 = posição da alavanca: 01 P, 02 R, 04 N, 08 D (N fica junto com P nos grupos de comparação).
+        val b3 = cap?.get("188")?.getOrNull(3)?.singleOrNull() ?: return null
+        return when (b3 and 0x0F) { 0x02 -> 'R'; 0x08 -> 'D'; else -> 'P' }
     }
 
     fun marchaEsperada(p: PassoAnalise): Char = when (p) { PassoAnalise.MarchaR -> 'R'; PassoAnalise.MarchaD -> 'D'; else -> 'P' }
