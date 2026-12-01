@@ -25,7 +25,12 @@ fun SecaoCamera() {
             Campo("Wi-Fi da câmera", ssid, Modifier.weight(1f)) { ssid = it; CameraCarro.salvar(ctx, ssid, senha) }
             Campo("Senha (padrão 12345678)", senha, Modifier.weight(1f)) { senha = it; CameraCarro.salvar(ctx, ssid, senha) }
         }
-        BotaoPilula(if (CameraCarro.ocupado) "Testando…" else "Testar a câmera", Icons.Filled.Videocam, Modifier.fillMaxWidth()) { CameraCarro.sondar(ctx) }
+        var aoVivo by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BotaoPilula("Ver ao vivo", Icons.Filled.Videocam, Modifier.weight(1f)) { aoVivo = true }
+            BotaoPilula(if (CameraCarro.ocupado) "Testando…" else "Testar a câmera", Icons.Filled.Videocam, Modifier.weight(1f)) { CameraCarro.sondar(ctx) }
+        }
+        if (aoVivo) CameraAoVivo { aoVivo = false }
         CameraCarro.situacao?.let { Text(it, color = Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         CameraCarro.linhas.forEach { Text(it, color = Cores.TextoSuave, fontSize = 12.sp, fontFamily = FontFamily.Monospace) }
     }

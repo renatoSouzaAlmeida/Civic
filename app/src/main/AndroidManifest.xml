@@ -48,7 +48,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="Civic Renatin"
         android:supportsRtl="false"
-        android:theme="@style/Theme.Civic">
+        android:theme="@style/Theme.Civic"
+        android:networkSecurityConfig="@xml/rede_segura">
 
         <!-- configChanges: girar/redimensionar a tela não recria a Activity,
              preparando o app para a virada de tela da multimídia. -->

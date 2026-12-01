@@ -427,3 +427,11 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - sem leitura nova, o sinal mantém o valor anterior;
     - mensagens lentas são escutadas por mais tempo;
     - no teste, "mudou junto" só conta para sinais confiáveis e quando se repete em 2 leituras seguidas.
+- [x] **Câmera: conectou e tem vídeo ao vivo (01/12/2026).** Sondagem de 07:53 (relatório nº 149):
+  - a central tem Wi-Fi 5 GHz e enxerga a câmera (−51 dBm); a câmera fica em **192.168.1.1**, com as portas 80 (HTTP) e 554 (RTSP);
+  - **vídeo ao vivo funciona**: `rtsp://192.168.1.1/liveRTSP/av4` (câmera 1, H.264 com áudio) e `liveRTSP/av5` (câmera 2), servidor LIVE555;
+  - os comandos HTTP foram bloqueados pelo próprio Android (HTTP sem criptografia é proibido por padrão).
+  - **Correções:**
+    - HTTP liberado só para os endereços da câmera (`res/xml/rede_segura.xml`; o resto continua só HTTPS);
+    - botão **Ver ao vivo**: câmera 1 ou 2, player Media3 só com o RTSP, pela rede da câmera, com a internet seguindo pelos dados móveis.
+  - Próximo: rodar a sondagem de novo para ler os comandos HTTP (lista de vídeos, espaço, estado) e decidir atalho na Home, vídeo na colisão/SOS e download.

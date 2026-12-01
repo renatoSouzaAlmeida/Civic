@@ -43,6 +43,50 @@ object CameraCarro {
 
     private fun linha(t: String) { principal.post { linhas += t } }
 
+    /** Endereço da câmera descoberto na sondagem (192.168.1.1 na M550 Pro). */
+    @Volatile private var ipSalvo: String? = null
+    fun ip(ctx: Context): String = ipSalvo ?: ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).getString("ip", "192.168.1.1")!!
+
+    // ---------- ao vivo ----------
+
+    /** Rede Wi-Fi da câmera enquanto o "ao vivo" está aberto (null = conectando ou desconectado). */
+    var redeAoVivo by mutableStateOf<Network?>(null)
+        private set
+    var situacaoAoVivo by mutableStateOf<String?>(null)
+        private set
+    private var cbAoVivo: ConnectivityManager.NetworkCallback? = null
+
+    /** Conecta no Wi-Fi da câmera e mantém enquanto o vídeo ao vivo estiver aberto (a internet segue pelos dados móveis). */
+    fun conectarAoVivo(context: Context) {
+        val ctx = context.applicationContext
+        if (cbAoVivo != null || redeAoVivo != null) return
+        ipSalvo?.let { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).edit().putString("ip", it).apply() }
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val wm = ctx.getSystemService(android.net.wifi.WifiManager::class.java)
+        val atual = runCatching { @Suppress("DEPRECATION") wm.connectionInfo?.ssid?.trim('"') }.getOrNull()
+        cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+            ?.takeIf { atual == ssid(ctx) }?.let { redeAoVivo = it; situacaoAoVivo = null; return }
+        if (Build.VERSION.SDK_INT < 29) { situacaoAoVivo = "Ligue o Wi-Fi da câmera nas Configurações do Android."; return }
+        situacaoAoVivo = "Conectando na câmera…"
+        val spec = WifiNetworkSpecifier.Builder().setSsid(ssid(ctx)).apply { if (senha(ctx).isNotEmpty()) setWpa2Passphrase(senha(ctx)) }.build()
+        val pedido = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).setNetworkSpecifier(spec).build()
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(rede: Network) { principal.post { redeAoVivo = rede; situacaoAoVivo = null } }
+            override fun onLost(rede: Network) { principal.post { if (redeAoVivo == rede) { redeAoVivo = null; situacaoAoVivo = "A conexão com a câmera caiu." } } }
+            override fun onUnavailable() { principal.post { cbAoVivo = null; situacaoAoVivo = "Não conectou na câmera (ligada? Wi-Fi da câmera ativo? app da AZDOME fechado no celular?)." } }
+        }
+        cbAoVivo = cb
+        runCatching { cm.requestNetwork(pedido, cb, 60_000) }.onFailure { cbAoVivo = null; situacaoAoVivo = "O Android recusou: ${it.message}" }
+    }
+
+    /** Solta o Wi-Fi da câmera (fecha o ao vivo). */
+    fun desconectarAoVivo(context: Context) {
+        val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        cbAoVivo?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+        cbAoVivo = null; redeAoVivo = null
+    }
+
     fun sondar(context: Context) {
         val ctx = context.applicationContext
         if (ocupado) return
@@ -142,6 +186,7 @@ object CameraCarro {
         r.put("portas", portas)
         val cam = ip ?: run { linha("Nenhum endereço respondeu: a câmera pode bloquear conexões de fora do app dela."); return }
         r.put("ip_camera", cam)
+        ipSalvo = cam
         // API HTTP das câmeras Novatek: comando 3016 = está viva; 3012 = versão; 3014 = estado; 3017 = espaço; 3015 = lista de arquivos.
         val http = JSONObject()
         for ((cmd, nome) in listOf("3016" to "vivo", "3012" to "versao", "3014" to "estado", "3017" to "espaco", "3019" to "bateria", "3015" to "arquivos", "2016" to "tempo_gravacao")) {
