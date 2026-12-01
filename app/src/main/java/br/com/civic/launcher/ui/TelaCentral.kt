@@ -113,7 +113,7 @@ fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIr
                     when (config.layoutObd) {
                         LayoutObd.Atual -> PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxSize(), comInfos = true, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
                         LayoutObd.Cockpit -> LayoutCockpit(obd, monitor, vel, compacto = true) { vendoFalhas = true }
-                        LayoutObd.Modular -> LayoutModular(obd, monitor, vel, compacto = true) { vendoFalhas = true }
+                        LayoutObd.Modular, LayoutObd.ModularComandos -> LayoutModular(obd, monitor, vel, compacto = true) { vendoFalhas = true }
                         else -> {}
                     }
                 }
@@ -129,6 +129,7 @@ fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIr
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (config.layoutObd) {
                             LayoutObd.Cockpit -> LayoutCockpit(obd, monitor, vel) { vendoFalhas = true }
+                            LayoutObd.ModularComandos -> LayoutModularComandos(obd, monitor, vel) { vendoFalhas = true }
                             else -> LayoutModular(obd, monitor, vel) { vendoFalhas = true }
                         }
                     }

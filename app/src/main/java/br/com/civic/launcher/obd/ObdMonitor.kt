@@ -730,6 +730,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     private fun laco() {
         var ciclo = 0
+        noModoSinais = false
         while (!Thread.currentThread().isInterrupted) {
             var d = dados
             if (pedidoApagar) {
@@ -764,6 +765,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 lerTensao()?.let { d = d.copy(tensao = it) }
                 val rpm = consultar("010C")?.takeIf { it.size >= 2 }?.let { (it[0] * 256 + it[1]) / 4 }
                 d = d.copy(rpm = rpm ?: 0)
+                // Chave ligada e motor desligado com a tela de comandos aberta: também lê os sinais (setas, luzes, câmbio).
+                if (leituraAoVivo) { val regras = MapaCan.obter(ctx).regras; if (regras.isNotEmpty()) d = rajadaSinais(d, regras, 3_000) }
                 val parado = d
                 principal.post { if (!demo) dados = parado }
                 continue
@@ -797,8 +800,13 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 // No uso normal, só os sinais já conferidos (escutar a rede pausa as outras leituras por ~0,3 s por ID);
                 // com a conferência ao vivo aberta e o carro parado, todos.
                 val mapa = MapaCan.obter(ctx)
-                val regras = if (leituraAoVivo && (d.velocidade ?: 0) < 3) mapa.regras else mapa.regras.filterKeys { it in mapa.confirmados }
-                if (regras.isNotEmpty()) d = aplicarCan(d, regras)
+                if (leituraAoVivo && (d.velocidade ?: 0) < 3) {
+                    // Tela de comandos aberta e carro parado: rajada rápida de todos os sinais (~1 s por volta).
+                    if (mapa.regras.isNotEmpty()) d = rajadaSinais(d, mapa.regras, 3_000)
+                } else {
+                    val regras = mapa.regras.filterKeys { it in mapa.confirmados }
+                    if (regras.isNotEmpty()) d = aplicarCan(d, regras)
+                }
             }
             val novo = d
             principal.post { if (!demo) dados = novo }
@@ -1130,21 +1138,76 @@ class ObdMonitor private constructor(private val ctx: Context) {
         val dpn = enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0"
         enviar("ATH1", 2_000); enviar("ATCAF0", 2_000); enviar("ATSP6", 2_000)
         val quadros = HashMap<String, MutableList<IntArray>>()
-        for (id in ids.filter { it.length == 3 }) {
-            enviar("ATCRA$id", 2_000)
-            escrever("ATMA")
-            // Mensagens lentas (porta, cinto: ≈1 por segundo) precisam de mais tempo para aparecer.
-            Thread.sleep(if (id in RegrasCivicG9.lentas) maxOf(msPorId, 1_100) else msPorId)
-            val texto = synchronized(trava) { resposta.toString() }
-            escrever("")
-            aguardar(2_000)
-            val so = HashMap<String, MutableList<IntArray>>()
-            lerQuadros(texto, so)
-            so[id]?.let { quadros[id] = it }
-        }
+        for (id in ids.filter { it.length == 3 }) lerId(id, msPorId)?.let { quadros[id] = it.toMutableList() }
         enviar("ATCRA", 2_000)
         restaurarProtocolo(dpn)
         return quadros
+    }
+
+    /** Escuta um único ID (filtro do adaptador) por [ms]. Já precisa estar no modo de escuta (ATH1, ATCAF0, ATSP6). */
+    private fun lerId(id: String, ms: Long): List<IntArray>? {
+        enviar("ATCRA$id", 2_000)
+        escrever("ATMA")
+        // Mensagens lentas (porta, cinto: ≈1 por segundo) precisam de mais tempo para aparecer.
+        Thread.sleep(if (id in RegrasCivicG9.lentas) maxOf(ms, 1_100) else ms)
+        val texto = synchronized(trava) { resposta.toString() }
+        escrever("")
+        aguardar(2_000)
+        val so = HashMap<String, MutableList<IntArray>>()
+        lerQuadros(texto, so)
+        return so[id]
+    }
+
+    // ---------- sinais em tempo real (rajada) ----------
+
+    private var dpnAntes = "0"
+    private var noModoSinais = false
+
+    private fun entrarModoSinais() {
+        if (noModoSinais) return
+        dpnAntes = enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0"
+        enviar("ATH1", 2_000); enviar("ATCAF0", 2_000); enviar("ATSP6", 2_000)
+        noModoSinais = true
+    }
+
+    private fun sairModoSinais() {
+        if (!noModoSinais) return
+        enviar("ATCRA", 2_000)
+        restaurarProtocolo(dpnAntes)
+        noModoSinais = false
+    }
+
+    /**
+     * Rajada de leitura dos sinais com o carro parado (telas que mostram os comandos ao vivo): fica no modo de escuta por
+     * [duracaoMs] e lê os IDs em rodízio, sem voltar ao protocolo do motor a cada volta (o que levava 4 a 5 s para notar uma seta).
+     * A seta (0x294) é lida em toda volta (~1 s); os outros IDs, 2 por volta; os lentos (porta), a cada 5 voltas.
+     */
+    private fun rajadaSinais(d0: DadosObd, regras: Map<SinalCan, RegraCan>, duracaoMs: Long): DadosObd {
+        val ids = regras.values.map { it.id }.filter { it.length == 3 }.distinct()
+        if (ids.isEmpty()) return d0
+        val prioritarios = ids.filter { it == "294" }
+        val lentos = ids.filter { it in RegrasCivicG9.lentas }
+        val rodizio = ids.filter { it !in prioritarios && it !in lentos }
+        var d = d0
+        entrarModoSinais()
+        val fim = SystemClock.elapsedRealtime() + duracaoMs
+        var volta = 0; var cursor = 0
+        while (SystemClock.elapsedRealtime() < fim && !Thread.currentThread().isInterrupted && leituraAoVivo &&
+            tarefaAnalise == null && tarefaCan == null && tarefaDiag == null) {
+            val daVez = ArrayList<String>(prioritarios)
+            repeat(minOf(2, rodizio.size)) { daVez += rodizio[(cursor + it) % rodizio.size] }
+            cursor = if (rodizio.isEmpty()) 0 else (cursor + 2) % rodizio.size
+            if (lentos.isNotEmpty() && volta % 5 == 0) daVez += lentos
+            val lidos = HashMap<String, List<IntArray>>()
+            val tentados = HashSet<String>()
+            for (id in daVez.distinct()) { tentados += id; lerId(id, 160)?.let { lidos[id] = it } }
+            d = aplicarQuadros(d, regras, lidos, tentados)
+            val novo = d
+            principal.post { if (!demo) dados = novo }
+            volta++
+        }
+        sairModoSinais()
+        return d
     }
 
     /** Captura completa do teste guiado: descobre os IDs (3 s sem filtro) e lê cada um com filtro (300 ms por ID). */
@@ -1165,13 +1228,20 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private val idsVistos = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private fun aplicarCan(d: DadosObd, regras: Map<SinalCan, RegraCan>): DadosObd {
-        // Lê só os IDs das regras, cada um com filtro (leitura completa: ID ausente = sinal desligado de verdade).
-        val quadros = escutarFiltrado(regras.values.map { it.id }.distinct(), 250)
-        // ID que não apareceu na escuta = sem leitura nova (mantém o valor anterior), não "desligado": senão o sinal piscava
-        // sozinho entre ligado e desligado. Só a regra de presença (o ID só existe com o sinal ligado) vale desligado.
+        // Lê só os IDs das regras, cada um com filtro (leitura completa).
+        val ids = regras.values.map { it.id }.distinct()
+        return aplicarQuadros(d, regras, escutarFiltrado(ids, 250), ids.toSet())
+    }
+
+    /**
+     * Aplica nos dados os quadros lidos. [tentados] = IDs que foram escutados nesta rodada. ID que não apareceu = sem leitura
+     * nova (mantém o valor anterior), não "desligado": senão o sinal piscava sozinho. Só a regra de presença (o ID só existe com
+     * o sinal ligado) vale desligado.
+     */
+    private fun aplicarQuadros(d: DadosObd, regras: Map<SinalCan, RegraCan>, quadros: Map<String, List<IntArray>>, tentados: Set<String>): DadosObd {
         fun ativo(s: SinalCan): Boolean? = regras[s]?.let { r ->
             val q = quadros[r.id]
-            when { q != null -> q.any { r.ativo(it) }; r.mascara == 0 && quadros.isNotEmpty() -> false; else -> null }
+            when { q != null -> q.any { r.ativo(it) }; r.mascara == 0 && r.id in tentados -> false; else -> null }
         }
         val esq = ativo(SinalCan.SetaEsquerda); val dir = ativo(SinalCan.SetaDireita)
         val marcha = when {
