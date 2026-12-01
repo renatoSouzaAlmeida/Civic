@@ -728,6 +728,9 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private var falhasRpm = 0
     /** A tela de conferência ao vivo está aberta: lê todos os sinais aprendidos com o carro parado. */
     @Volatile var leituraAoVivo = false
+    /** Duração média de uma volta de leitura dos sinais (ms), para a tela de comandos mostrar a velocidade da atualização. */
+    var voltaSinaisMs by mutableStateOf(0L)
+        private set
 
     private fun laco() {
         var ciclo = 0
@@ -777,7 +780,8 @@ class ObdMonitor private constructor(private val ctx: Context) {
             falhasRpm = if (rpmLido == null) falhasRpm + 1 else 0
             d = d.copy(rpm = rpmLido ?: if (falhasRpm < 3) d.rpm else 0)
             consultar("010D")?.firstOrNull()?.let { d = d.copy(velocidade = it) }
-            if (ciclo % 4 == 0) {
+            // Com a tela de comandos aberta, as leituras pesadas do motor ficam mais espaçadas: o tempo vai para os sinais (setas).
+            if (ciclo % (if (leituraAoVivo) 8 else 4) == 0) {
                 consultar("0105")?.firstOrNull()?.let { d = d.copy(tempMotor = it - 40) }
                 consultar("0104")?.firstOrNull()?.let { d = d.copy(carga = it * 100 / 255) }
                 consultar("0111")?.firstOrNull()?.let { d = d.copy(acelerador = it * 100 / 255) }
@@ -797,13 +801,14 @@ class ObdMonitor private constructor(private val ctx: Context) {
             if (ciclo % 60 == 0) d = lerFalhas(d)
             // Sinais do carro (aprendidos no teste guiado): a cada 3 voltas, para pegar setas e trocas de marcha.
             // Parado: toda volta, para perceber o P/N na hora (a central apaga segundos depois de desligar a chave).
-            if (ciclo % 3 == 1 || (d.velocidade ?: 0) < 3) {
+            if (leituraAoVivo || ciclo % 3 == 1 || (d.velocidade ?: 0) < 3) {
                 // No uso normal, só os sinais já conferidos (escutar a rede pausa as outras leituras por ~0,3 s por ID);
-                // com a conferência ao vivo aberta e o carro parado, todos.
+                // com a tela de comandos aberta: rajada rápida (~1 s por volta), com o carro parado ou andando.
                 val mapa = MapaCan.obter(ctx)
-                if (leituraAoVivo && (d.velocidade ?: 0) < 3) {
-                    // Tela de comandos aberta e carro parado: rajada rápida de todos os sinais (~1 s por volta).
-                    if (mapa.regras.isNotEmpty()) d = rajadaSinais(d, mapa.regras, 3_000)
+                if (leituraAoVivo) {
+                    val parado = (d.velocidade ?: 0) < 3
+                    val regras = if (parado) mapa.regras else mapa.regras.filterKeys { it in mapa.confirmados }
+                    if (regras.isNotEmpty()) d = rajadaSinais(d, regras, 2_500)
                 } else {
                     val regras = mapa.regras.filterKeys { it in mapa.confirmados }
                     if (regras.isNotEmpty()) d = aplicarCan(d, regras)
@@ -1109,10 +1114,10 @@ class ObdMonitor private constructor(private val ctx: Context) {
      * Volta ao protocolo do carro depois de escutar a rede. Fixo (sem a busca automática do "A7", que fazia a próxima leitura
      * falhar e o rpm piscar para 0) e com uma consulta de aquecimento antes de voltar às leituras normais.
      */
-    private fun restaurarProtocolo(dpn: String) {
+    private fun restaurarProtocolo(dpn: String, aquecer: Boolean = true) {
         enviar("ATSP" + dpn.removePrefix("A").ifEmpty { "0" }, 2_000)
         enviar("ATAR", 2_000); enviar("ATH0", 2_000); enviar("ATCAF1", 2_000)
-        enviar("0100", 3_000)
+        if (aquecer) enviar("0100", 3_000)
     }
 
     /** Separa as linhas do monitor em quadros por ID (descarta linhas emendadas ou cortadas pelo Bluetooth). */
@@ -1162,11 +1167,13 @@ class ObdMonitor private constructor(private val ctx: Context) {
     // ---------- sinais em tempo real (rajada) ----------
 
     private var dpnAntes = "0"
+    private var dpnCache: String? = null
     private var noModoSinais = false
 
     private fun entrarModoSinais() {
         if (noModoSinais) return
-        dpnAntes = enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0"
+        // O protocolo do carro é lido uma vez só (a cada entrada, o ATDPN custava uma volta de Bluetooth).
+        dpnAntes = dpnCache ?: (enviar("ATDPN", 2_000)?.replace(Regex("[\\s>]"), "")?.takeIf { it.isNotEmpty() && !it.contains('?') } ?: "0").also { dpnCache = it }
         enviar("ATH1", 2_000); enviar("ATCAF0", 2_000); enviar("ATSP6", 2_000)
         noModoSinais = true
     }
@@ -1174,7 +1181,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private fun sairModoSinais() {
         if (!noModoSinais) return
         enviar("ATCRA", 2_000)
-        restaurarProtocolo(dpnAntes)
+        restaurarProtocolo(dpnAntes, aquecer = false) // a próxima leitura do motor já reabre a conexão (protocolo fixo)
         noModoSinais = false
     }
 
@@ -1195,16 +1202,19 @@ class ObdMonitor private constructor(private val ctx: Context) {
         var volta = 0; var cursor = 0
         while (SystemClock.elapsedRealtime() < fim && !Thread.currentThread().isInterrupted && leituraAoVivo &&
             tarefaAnalise == null && tarefaCan == null && tarefaDiag == null) {
+            val t0 = SystemClock.elapsedRealtime()
             val daVez = ArrayList<String>(prioritarios)
             repeat(minOf(2, rodizio.size)) { daVez += rodizio[(cursor + it) % rodizio.size] }
             cursor = if (rodizio.isEmpty()) 0 else (cursor + 2) % rodizio.size
             if (lentos.isNotEmpty() && volta % 3 == 0) daVez += lentos
             val lidos = HashMap<String, List<IntArray>>()
             val tentados = HashSet<String>()
-            for (id in daVez.distinct()) { tentados += id; lerId(id, 160, 800)?.let { lidos[id] = it } }
+            // As mensagens do carro chegam 13 a 20 vezes por segundo: 110 ms bastam. As lentas (porta, cinto) pedem ~500 ms.
+            for (id in daVez.distinct()) { tentados += id; lerId(id, 110, 500)?.let { lidos[id] = it } }
             d = aplicarQuadros(d, regras, lidos, tentados)
             val novo = d
-            principal.post { if (!demo) dados = novo }
+            val ms = SystemClock.elapsedRealtime() - t0
+            principal.post { if (!demo) dados = novo; voltaSinaisMs = if (voltaSinaisMs == 0L) ms else (voltaSinaisMs * 3 + ms) / 4 }
             volta++
         }
         sairModoSinais()

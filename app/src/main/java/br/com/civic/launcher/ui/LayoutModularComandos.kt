@@ -75,7 +75,10 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
             Column(Modifier.weight(1f).fillMaxWidth().cartaoSuave().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Comandos do carro", color = Cores.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("Luzes em sequência: lanterna → farol → neblina", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        "Luzes em sequência: lanterna → farol → neblina" + if (obd.voltaSinaisMs > 0) " · leitura a cada %.1f s".format(BRC, obd.voltaSinaisMs / 1000.0) else "",
+                        color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1,
+                    )
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile("Seta esquerda", d.setaEsquerda, mapeado(SinalCan.SetaEsquerda), conferido(SinalCan.SetaEsquerda), "LIGADA", "desligada", true, Modifier.weight(1f).fillMaxHeight()) { c, m ->

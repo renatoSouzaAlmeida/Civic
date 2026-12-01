@@ -474,3 +474,10 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - **Câmbio S:** novo passo **Marcha S** no teste guiado, sinal no layout (P R N D S), teste ao vivo e histórico (`marcha_s_s`). Regra candidata (0x188 byte 3 bit 0x10), a conferir.
   - **Pisca-alerta:** o botão não mexe nos bits das setas (0x294 byte 0 fica em 0), então não dá para deduzir pelas setas: agora ele tem aprendizado próprio. Nas capturas atuais só a mensagem 0x324 mudou, e com valores de contador: sem evidência até recapturar.
   - **Cinto:** a regra candidata (0x405 byte 2 bit 0x04 desligado = afivelado) tinha sido trocada pelo aprendizado por uma regra de ruído (0x156). Candidatas em uso agora ficam protegidas do aprendizado, e a candidata do cinto voltou. Na captura de 01/12 o bit ficou ligado em base, porta, base com farol e farol alto, e desligado em cinto e neblina.
+- [x] **Setas mais rápidas, também andando (01/12/2026):** a seta levava ~8 s porque, andando, o leitor só olhava os sinais a cada 3 voltas e, em cada vez, trocava de protocolo, lia e voltava ao motor; e mesmo na rajada, o ciclo gastava ~1 s em trocas de protocolo e várias consultas pesadas do motor entre as rajadas. Agora, com a tela **Modular + Comandos** aberta (parado ou andando):
+  - a rajada de sinais roda sempre, de 2,5 s, com a seta (0x294) em toda volta;
+  - cada leitura usa 110 ms (as mensagens chegam 13 a 20 vezes por segundo; as lentas, 500 ms);
+  - entrar na escuta não pergunta mais o protocolo toda vez, e sair não faz mais a consulta de aquecimento (o protocolo fixo reabre sozinho);
+  - as leituras pesadas do motor (temperaturas, carga, acelerador) caem para a cada 8 voltas; rpm e velocidade continuam a cada volta;
+  - andando, só os sinais já conferidos são lidos.
+  - A tela mostra "leitura a cada X s" (média real da volta), para ajustar.
