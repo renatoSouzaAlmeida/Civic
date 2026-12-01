@@ -465,3 +465,12 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - **Farol alto:** a captura de 01/12 (relatório nº 195) veio **vazia**. Novo passo **"Base com farol"** (farol baixo já ligado, em automático ou na posição de farol, sem o alto); o passo do farol alto compara só com ele, como o dono pediu: o único movimento é ligar o farol alto.
   - **Cinto:** nas capturas de 01/12, a mensagem 0x405 byte 2 teve o bit 0x04 ligado com o cinto desafivelado (base e porta) e desligado com o cinto afivelado. Entrou como **candidata** (a conferir): o app marca "afivelado" quando esse bit está desligado. A tela já deixa testar.
   - A captura do teste guiado agora lê sempre as mensagens lentas (cinto e porta, 0x305 e 0x405), tenta duas vezes a descoberta quando vem vazia e passa a ler até 60 IDs (antes 40). Na tela de comandos, porta e cinto são lidos a cada 3 voltas (antes 5).
+- [x] **Farol alto invertido, câmbio S, pisca-alerta e cinto (01/12/2026, 15:13):**
+  - **Farol alto (e neblina) "ligados" sem estarem:** o aprendizado tinha pegado a mesma regra (0x156 byte 1) para os dois, um byte que só varia de valor (nos outros passos ele assume mais de 10 valores diferentes). Agora:
+    - byte com mais de 8 valores nos outros passos (contador ou valor analógico) nunca vira regra;
+    - farol alto e neblina são comparados com **todos** os outros passos (nos outros eles estão desligados);
+    - regra aprendida que o aprendizado deixa de propor e que ninguém conferiu **sai sozinha**;
+    - nas capturas de 01/12 (relatório nº 210) **não há nenhum byte que separe o farol alto**: ele pode não passar pela tomada do OBD. Fica "não mapeado" até aparecer evidência.
+  - **Câmbio S:** novo passo **Marcha S** no teste guiado, sinal no layout (P R N D S), teste ao vivo e histórico (`marcha_s_s`). Regra candidata (0x188 byte 3 bit 0x10), a conferir.
+  - **Pisca-alerta:** o botão não mexe nos bits das setas (0x294 byte 0 fica em 0), então não dá para deduzir pelas setas: agora ele tem aprendizado próprio. Nas capturas atuais só a mensagem 0x324 mudou, e com valores de contador: sem evidência até recapturar.
+  - **Cinto:** a regra candidata (0x405 byte 2 bit 0x04 desligado = afivelado) tinha sido trocada pelo aprendizado por uma regra de ruído (0x156). Candidatas em uso agora ficam protegidas do aprendizado, e a candidata do cinto voltou. Na captura de 01/12 o bit ficou ligado em base, porta, base com farol e farol alto, e desligado em cinto e neblina.

@@ -11,7 +11,7 @@ enum class SinalCan(val rotulo: String) {
     Farol("Farol"), Farolete("Farolete"), SetaEsquerda("Seta esquerda"), SetaDireita("Seta direita"),
     Alerta("Pisca-alerta"), Piloto("Piloto automático"),
     FarolAlto("Farol alto"), Neblina("Farol de neblina"), Freio("Freio"), Cinto("Cinto"), Porta("Porta"),
-    MarchaP("Marcha P"), MarchaR("Marcha R"), MarchaN("Marcha N"), MarchaD("Marcha D"),
+    MarchaP("Marcha P"), MarchaR("Marcha R"), MarchaN("Marcha N"), MarchaD("Marcha D"), MarchaS("Marcha S"),
     ArCondicionado("Ar-condicionado"),
 }
 
@@ -75,7 +75,11 @@ object RegrasCivicG9 {
      * Candidatas em teste (aplicadas uma vez; o dono confere ao vivo). Cinto do motorista: na mensagem da porta (0x405, byte 2),
      * o bit 0x04 ficou LIGADO com o cinto desafivelado e DESLIGADO com ele afivelado (capturas de 01/12/2026).
      */
-    val candidatas: Map<SinalCan, RegraCan> = mapOf(SinalCan.Cinto to RegraCan("405", 2, 0x04, 0x00))
+    val candidatas: Map<SinalCan, RegraCan> = mapOf(
+        SinalCan.Cinto to RegraCan("405", 2, 0x04, 0x00),
+        // Posição S do câmbio: segue o padrão da mensagem 0x188 (byte 3: 01 P, 02 R, 04 N, 08 D, 10 S).
+        SinalCan.MarchaS to RegraCan("188", 3, 0x10, 0x10),
+    )
     /** Mensagens enviadas devagar (≈1 vez por segundo): a escuta filtrada precisa esperar mais por elas. */
     val lentas = setOf("405", "305")
 }
@@ -101,13 +105,13 @@ class MapaCan private constructor(ctx: Context) {
             confirmados = confirmados - trocar.keys; errados = errados - trocar.keys
             gravar(); gravarMarcas()
         }
-        // Candidatas (uma vez): entram se o sinal ainda não tem regra, e a marca de errado anterior sai.
-        if (!prefs.getBoolean("candidatas_1", false)) {
-            val novas = RegrasCivicG9.candidatas.filter { (s, _) -> regras[s] == null }
+        // Candidatas (uma vez): entram no lugar de uma regra aprendida ainda não conferida, e a marca de errado anterior sai.
+        if (!prefs.getBoolean("candidatas_2", false)) {
+            val novas = RegrasCivicG9.candidatas.filter { (s, _) -> s !in confirmados }
             regras = regras + novas
             errados = errados - novas.keys
             gravar(); gravarMarcas()
-            prefs.edit().putBoolean("candidatas_1", true).apply()
+            prefs.edit().putBoolean("candidatas_2", true).apply()
         }
     }
 
@@ -117,9 +121,13 @@ class MapaCan private constructor(ctx: Context) {
     fun limparErrado(sinal: SinalCan) { if (sinal in errados) { errados = errados - sinal; gravarMarcas() } }
     /** Regras novas do aprendizado: a que mudou perde a confirmação (precisa conferir de novo). */
     fun definirTodas(novas: Map<SinalCan, RegraCan>) {
-        val novasUteis = novas.filterKeys { it !in RegrasCivicG9.regras } // os sinais conhecidos não são trocados
+        // Os sinais conhecidos e as candidatas em uso não são trocados pelo aprendizado.
+        val protegidas = RegrasCivicG9.regras.keys + RegrasCivicG9.candidatas.filter { (s, r) -> regras[s] == r }.keys
+        val novasUteis = novas.filterKeys { it !in protegidas }
         val mudaram = novasUteis.filter { (s, r) -> regras[s] != r }.keys
-        regras = regras + novasUteis.filterKeys { it !in errados }
+        // Regra aprendida antes que o aprendizado não propõe mais (e que ninguém conferiu) sai: era ruído.
+        val obsoletas = regras.keys.filter { it !in protegidas && it !in novasUteis && it !in confirmados }.toSet()
+        regras = (regras - obsoletas) + novasUteis.filterKeys { it !in errados }
         if (mudaram.isNotEmpty()) { confirmados = confirmados - mudaram; gravarMarcas() }
         gravar()
     }

@@ -75,7 +75,7 @@ data class DadosObd(
     val porta: Boolean? = null,
     val arCondicionado: Boolean? = null,
     val neblina: Boolean? = null,
-    /** Posição da alavanca: 'P', 'R', 'N' ou 'D'. */
+    /** Posição da alavanca: 'P', 'R', 'N', 'D' ou 'S'. */
     val marcha: Char? = null,
 )
 
@@ -1252,6 +1252,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             ativo(SinalCan.MarchaR) == true -> 'R'
             ativo(SinalCan.MarchaN) == true -> 'N'
             ativo(SinalCan.MarchaD) == true -> 'D'
+            ativo(SinalCan.MarchaS) == true -> 'S'
             ativo(SinalCan.MarchaP) == true -> 'P'
             else -> d.marcha
         }
@@ -1261,7 +1262,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         return d.copy(
             farol = farolNovo, farolete = if (farolNovo == true) true else fareteNovo, neblina = ativo(SinalCan.Neblina) ?: d.neblina,
             setaEsquerda = esq ?: d.setaEsquerda, setaDireita = dir ?: d.setaDireita,
-            alerta = ativo(SinalCan.Alerta) ?: (if (esq != null && dir != null) esq && dir else d.alerta),
+            alerta = ativo(SinalCan.Alerta) ?: d.alerta,
             pilotoAutomatico = ativo(SinalCan.Piloto) ?: d.pilotoAutomatico,
             farolAlto = ativo(SinalCan.FarolAlto) ?: d.farolAlto, freio = ativo(SinalCan.Freio) ?: d.freio,
             cinto = ativo(SinalCan.Cinto) ?: d.cinto, porta = ativo(SinalCan.Porta) ?: d.porta, marcha = marcha,

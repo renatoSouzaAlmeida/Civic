@@ -27,6 +27,7 @@ enum class PassoAnalise(val chave: String, val rotulo: String, val instrucao: St
     MarchaR("marcha_r", "Marcha R", "Com o pé no freio, coloque em R (ré)."),
     MarchaN("marcha_n", "Marcha N", "Com o pé no freio, coloque em N (neutro)."),
     MarchaD("marcha_d", "Marcha D", "Com o pé no freio, coloque em D."),
+    MarchaS("marcha_s", "Marcha S", "Com o pé no freio, coloque em S (esportivo) e capture."),
     MarchaP("marcha_p", "Volta ao P", "Com o pé no freio, volte para P."),
     Porta("porta", "Porta aberta", "Abra a porta do motorista."),
     Cinto("cinto", "Cinto", "Afivele o cinto do motorista."),
@@ -80,7 +81,7 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
     fun aprender() {
         val novas = runCatching { AprendizadoCan.aprender(capturas.toMap()) }.getOrDefault(emptyMap())
         aprendidos = novas
-        if (novas.isNotEmpty()) MapaCan.obter(ctx).definirTodas(novas)
+        MapaCan.obter(ctx).definirTodas(novas)
     }
 
     private fun salvar() {

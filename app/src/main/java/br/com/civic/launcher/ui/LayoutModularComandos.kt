@@ -81,7 +81,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                     Tile("Seta esquerda", d.setaEsquerda, mapeado(SinalCan.SetaEsquerda), conferido(SinalCan.SetaEsquerda), "LIGADA", "desligada", true, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(painterResource(R.drawable.ic_seta), null, tint = c, modifier = m)
                     }
-                    Tile("Pisca-alerta", d.alerta, mapeado(SinalCan.SetaEsquerda) && mapeado(SinalCan.SetaDireita) || mapeado(SinalCan.Alerta), conferido(SinalCan.SetaEsquerda) && conferido(SinalCan.SetaDireita), "LIGADO", "desligado", true, Modifier.weight(1f).fillMaxHeight()) { c, m ->
+                    Tile("Pisca-alerta", d.alerta, mapeado(SinalCan.Alerta), conferido(SinalCan.Alerta), "LIGADO", "desligado", true, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(painterResource(R.drawable.ic_alerta), null, tint = c, modifier = m)
                     }
                     Tile("Seta direita", d.setaDireita, mapeado(SinalCan.SetaDireita), conferido(SinalCan.SetaDireita), "LIGADA", "desligada", true, Modifier.weight(1f).fillMaxHeight()) { c, m ->
@@ -122,7 +122,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                 // Câmbio: P R N D.
                 Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Câmbio", color = Cores.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(70.dp))
-                    listOf('P' to SinalCan.MarchaP, 'R' to SinalCan.MarchaR, 'N' to SinalCan.MarchaN, 'D' to SinalCan.MarchaD).forEach { (letra, s) ->
+                    listOf('P' to SinalCan.MarchaP, 'R' to SinalCan.MarchaR, 'N' to SinalCan.MarchaN, 'D' to SinalCan.MarchaD, 'S' to SinalCan.MarchaS).forEach { (letra, s) ->
                         val ativa = d.marcha == letra && mapeado(s)
                         Box(
                             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp))
@@ -132,7 +132,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("$letra", color = if (ativa) Cores.Ok else if (mapeado(s)) Cores.Texto else Cores.TextoSuave.copy(alpha = 0.5f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                                Text(if (!mapeado(s)) "não mapeado" else if (conferido(s)) "✓" else "a conferir", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
+                                Text(if (!mapeado(s)) "—" else if (conferido(s)) "✓" else "?", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }

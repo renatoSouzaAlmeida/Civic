@@ -211,8 +211,8 @@ internal val todosSinaisTeste = listOf(
     br.com.civic.launcher.obd.SinalCan.SetaEsquerda, br.com.civic.launcher.obd.SinalCan.SetaDireita, br.com.civic.launcher.obd.SinalCan.Farolete,
     br.com.civic.launcher.obd.SinalCan.Farol, br.com.civic.launcher.obd.SinalCan.FarolAlto, br.com.civic.launcher.obd.SinalCan.Neblina, br.com.civic.launcher.obd.SinalCan.Freio,
     br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
-    br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD,
-    br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto,
+    br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD, br.com.civic.launcher.obd.SinalCan.MarchaS,
+    br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto, br.com.civic.launcher.obd.SinalCan.Alerta,
 )
 
 /** Estado de um sinal na leitura atual (null = sem leitura). */
@@ -230,6 +230,7 @@ internal fun estadoSinal(d: br.com.civic.launcher.obd.DadosObd, s: br.com.civic.
     br.com.civic.launcher.obd.SinalCan.MarchaR -> d.marcha?.let { it == 'R' }
     br.com.civic.launcher.obd.SinalCan.MarchaN -> d.marcha?.let { it == 'N' }
     br.com.civic.launcher.obd.SinalCan.MarchaD -> d.marcha?.let { it == 'D' }
+    br.com.civic.launcher.obd.SinalCan.MarchaS -> d.marcha?.let { it == 'S' }
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> d.arCondicionado
     br.com.civic.launcher.obd.SinalCan.Piloto -> d.pilotoAutomatico
     br.com.civic.launcher.obd.SinalCan.Alerta -> d.alerta
@@ -249,6 +250,7 @@ private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (
     br.com.civic.launcher.obd.SinalCan.MarchaR -> "Com o pé no freio, coloque em R"
     br.com.civic.launcher.obd.SinalCan.MarchaN -> "Com o pé no freio, coloque em N"
     br.com.civic.launcher.obd.SinalCan.MarchaD -> "Com o pé no freio, coloque em D"
+    br.com.civic.launcher.obd.SinalCan.MarchaS -> "Com o pé no freio, coloque em S"
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> "Ligue o AR-CONDICIONADO (luz do A/C acesa)"
     br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte o botão do PILOTO AUTOMÁTICO (luz CRUISE acesa)"
     br.com.civic.launcher.obd.SinalCan.Alerta -> "Ligue o PISCA-ALERTA"
@@ -259,7 +261,7 @@ private fun comandoDesligar(s: br.com.civic.launcher.obd.SinalCan): String = whe
     br.com.civic.launcher.obd.SinalCan.Porta -> "Feche a porta"
     br.com.civic.launcher.obd.SinalCan.Cinto -> "Desafivele o cinto"
     br.com.civic.launcher.obd.SinalCan.MarchaP -> "Com o pé no freio, coloque em D"
-    br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD -> "Volte para P"
+    br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD, br.com.civic.launcher.obd.SinalCan.MarchaS -> "Volte para P"
     br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte de novo o botão do piloto automático (luz apagada)"
     else -> "Desligue de novo"
 }
@@ -271,7 +273,7 @@ private fun comandoDesligar(s: br.com.civic.launcher.obd.SinalCan): String = whe
  */
 @Composable
 private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.SinalCan, todos: List<br.com.civic.launcher.obd.SinalCan>, aoTerminar: (Boolean?) -> Unit) {
-    val marchas = setOf(br.com.civic.launcher.obd.SinalCan.MarchaP, br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD)
+    val marchas = setOf(br.com.civic.launcher.obd.SinalCan.MarchaP, br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD, br.com.civic.launcher.obd.SinalCan.MarchaS)
     // Mudanças esperadas junto: marchas mudam entre si e pedem o pé no freio; farol alto liga o baixo; seta pode acender o alerta.
     val toleradas = when (alvo) {
         in marchas -> marchas + br.com.civic.launcher.obd.SinalCan.Freio
@@ -377,6 +379,7 @@ private fun passosDe(s: br.com.civic.launcher.obd.SinalCan): List<PassoAnalise> 
     br.com.civic.launcher.obd.SinalCan.MarchaR -> listOf(PassoAnalise.MarchaR)
     br.com.civic.launcher.obd.SinalCan.MarchaN -> listOf(PassoAnalise.MarchaN)
     br.com.civic.launcher.obd.SinalCan.MarchaD -> listOf(PassoAnalise.MarchaD)
+    br.com.civic.launcher.obd.SinalCan.MarchaS -> listOf(PassoAnalise.MarchaS)
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> listOf(PassoAnalise.ArDesligado, PassoAnalise.ArLigado)
     br.com.civic.launcher.obd.SinalCan.Piloto -> listOf(PassoAnalise.Cruzeiro)
 }
