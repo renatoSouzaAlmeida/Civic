@@ -16,24 +16,42 @@ class AbastecimentoAuto private constructor(private val ctx: Context) {
     private val leituras = ArrayDeque<Int>()
     private var ultimaLeitura = 0L
 
-    /** A cada leitura do OBD. [nivel] é a % do tanque (nulo = o carro não informa). */
-    fun amostra(nivel: Int?, rpm: Int?, demonstracao: Boolean) {
+    /**
+     * A cada leitura do OBD. [nivel] é a % do tanque (nulo = o carro não informa).
+     * O sensor do tanque oscila muito com o carro parado (rampa, motor recém-ligado: leituras de 75% a 94% no mesmo
+     * tanque, que viravam "abastecimentos" falsos). Por isso: só leituras com o carro ANDANDO contam; a subida vira um
+     * candidato, e o abastecimento só é registrado se o nível continuar alto depois de 3 km rodados.
+     */
+    fun amostra(nivel: Int?, rpm: Int?, demonstracao: Boolean, velocidade: Int? = null) {
         if (demonstracao || nivel == null || (rpm ?: 0) <= 400) return
+        if ((velocidade ?: 0) < 15) return // parado ou manobrando: leitura não confiável
         val agora = SystemClock.elapsedRealtime()
         if (agora - ultimaLeitura < 8_000) return // uma leitura a cada 8 s, no mínimo
         ultimaLeitura = agora
         leituras.addLast(nivel)
-        if (leituras.size > 5) leituras.removeFirst()
-        if (leituras.size < 5) return
-        val mediana = leituras.sorted()[2]
-        val antes = base
-        if (antes != null && mediana - antes >= SUBIDA_MINIMA) {
-            registrar(antes.toInt(), mediana)
-            leituras.clear()
+        if (leituras.size > 9) leituras.removeFirst()
+        if (leituras.size < 9) return
+        val mediana = leituras.sorted()[4]
+        val v = Veiculo.obter(ctx)
+        // Candidato pendente: confirma depois de 3 km ainda alto; cancela se o nível voltou para perto do anterior.
+        if (prefs.contains("cand_antes")) {
+            val cAntes = prefs.getInt("cand_antes", 0); val cDepois = prefs.getInt("cand_depois", 0)
+            val cKm = prefs.getFloat("cand_km", 0f)
+            when {
+                mediana <= cAntes + 5 -> limparCandidato()
+                v.kmAtual - cKm >= 3f && mediana >= cDepois - 5 -> { registrar(cAntes, cDepois); limparCandidato(); leituras.clear() }
+            }
+        } else {
+            val antes = base
+            if (antes != null && mediana - antes >= SUBIDA_MINIMA) {
+                prefs.edit().putInt("cand_antes", antes.toInt()).putInt("cand_depois", mediana).putFloat("cand_km", v.kmAtual.toFloat()).apply()
+            }
         }
         base = mediana.toFloat()
         prefs.edit().putFloat("base", mediana.toFloat()).apply()
     }
+
+    private fun limparCandidato() { prefs.edit().remove("cand_antes").remove("cand_depois").remove("cand_km").apply() }
 
     private fun registrar(antes: Int, depois: Int) {
         val agoraMs = System.currentTimeMillis()
@@ -51,7 +69,7 @@ class AbastecimentoAuto private constructor(private val ctx: Context) {
     }
 
     companion object {
-        private const val SUBIDA_MINIMA = 10
+        private const val SUBIDA_MINIMA = 12
         @Volatile private var instancia: AbastecimentoAuto? = null
         fun obter(ctx: Context): AbastecimentoAuto = instancia ?: synchronized(this) {
             instancia ?: AbastecimentoAuto(ctx.applicationContext).also { instancia = it }

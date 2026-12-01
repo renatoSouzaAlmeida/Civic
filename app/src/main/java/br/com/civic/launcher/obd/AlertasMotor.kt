@@ -26,7 +26,7 @@ enum class TipoAlerta(
 ) {
     Superaquecimento("Superaquecimento", Gravidade.Critico, 10_000, 30 * 60_000L, 5 * 60_000L),
     Injecao("Luz de injeção acesa", Gravidade.Critico, 0, 24 * 3_600_000L, 60 * 60_000L),
-    Alternador("Alternador sem carga", Gravidade.Aviso, 180_000, 6 * 3_600_000L, 30 * 60_000L),
+    Alternador("Alternador sem carga", Gravidade.Aviso, 300_000, 6 * 3_600_000L, 30 * 60_000L),
     BateriaFraca("Bateria fraca", Gravidade.Aviso, 30_000, 6 * 3_600_000L, 30 * 60_000L),
     FarolDesligado("Farol desligado", Gravidade.Aviso, 5_000, 0, 10 * 60_000L),
     MotorFrio("Motor frio", Gravidade.Dica, 3_000, 0, 5 * 60_000L),
@@ -85,10 +85,11 @@ class AlertasMotor private constructor(private val ctx: Context) {
         if (d.luzMotor)
             condicoes[TipoAlerta.Injecao] = "O carro registrou ${d.falhas ?: 0} código(s) de falha. Veja os detalhes em OBD e leve para avaliar."
         d.tempCambio?.let { c -> if (c >= 110) condicoes[TipoAlerta.CambioQuente] = "Fluido do câmbio a $c °C. Evite subidas e arrancadas fortes; se continuar, pare e deixe esfriar." }
-        // O Honda tem carga inteligente: com a bateria cheia e pouco consumo, o alternador quase para e a tensão fica em
-        // 12,5 a 12,9 V (normal). Só é falha quando cai abaixo da tensão de repouso da bateria (12,3 V) por 3 min seguidos.
-        if (ligado && tensao != null && tensao < 12.3f)
-            condicoes[TipoAlerta.Alternador] = "Tensão em ${"%.1f".format(br, tensao)} V com o motor ligado há mais de 3 min: a bateria está descarregando, o alternador pode não estar carregando."
+        // O Honda tem carga inteligente: parado em marcha lenta com a bateria cheia, o alternador quase para e a tensão
+        // fica entre 12,2 e 12,9 V (normal, ainda mais com A/C, multimídia e câmera ligados); andando, volta a 14 V.
+        // Falha de verdade é a tensão abaixo de 12,0 V por 5 min seguidos com o motor ligado (a bateria só descarregando).
+        if (ligado && tensao != null && tensao < 12.0f)
+            condicoes[TipoAlerta.Alternador] = "Tensão em ${"%.1f".format(br, tensao)} V com o motor ligado há mais de 5 min: a bateria está descarregando, o alternador pode não estar carregando."
         if (!ligado && tensao != null && tensao < 12.2f)
             condicoes[TipoAlerta.BateriaFraca] = "Bateria em ${"%.1f".format(br, tensao)} V com o motor desligado. Pode faltar carga para a próxima partida."
         // Segurança: farol apagado com o motor ligado (só quando o carro informa o farol).

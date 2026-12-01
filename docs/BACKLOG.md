@@ -435,3 +435,11 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
     - HTTP liberado só para os endereços da câmera (`res/xml/rede_segura.xml`; o resto continua só HTTPS);
     - botão **Ver ao vivo**: câmera 1 ou 2, player Media3 só com o RTSP, pela rede da câmera, com a internet seguindo pelos dados móveis.
   - Próximo: rodar a sondagem de novo para ler os comandos HTTP (lista de vídeos, espaço, estado) e decidir atalho na Home, vídeo na colisão/SOS e download.
+- [x] **Alternador, abastecimentos falsos e farol alto (01/12/2026):**
+  - **Alternador (12,2 V):** falso positivo. Parado em marcha lenta, a carga inteligente do Honda baixa a tensão para 12,2 a 12,9 V, ainda mais com A/C, multimídia, câmera e Wi-Fi ligados; rodando, ela volta a ~14,1 V, como mostrou a Análise geral. O alerta agora só dispara **abaixo de 12,0 V por 5 min seguidos**.
+  - **Abastecimentos falsos:** 10 lançamentos automáticos de 28/11 a 01/12 eram oscilação do sensor do tanque com o carro parado (leituras de 67% a 94% no mesmo tanque, sem abastecer). Foram marcados como removidos na nuvem e o app os apaga do aparelho uma vez. Detecção nova:
+    - só conta leituras com o carro andando (acima de 15 km/h);
+    - usa a mediana de 9 leituras;
+    - exige subida de 12 pontos ou mais;
+    - a subida vira um candidato, e o abastecimento só é registrado se o nível continuar alto **depois de 3 km rodados**.
+  - **Farol alto:** só funciona com o farol baixo ligado. O passo do teste guiado e o teste ao vivo agora pedem o farol baixo primeiro, e o aprendizado compara só com o passo do farol baixo.

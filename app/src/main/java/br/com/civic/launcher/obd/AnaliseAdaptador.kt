@@ -20,7 +20,7 @@ enum class PassoAnalise(val chave: String, val rotulo: String, val instrucao: St
     Alerta("alerta", "Pisca-alerta", "Ligue o pisca-alerta."),
     Farolete("farolete", "Lanterna", "Ligue só a lanterna (farolete)."),
     FarolBaixo("farol_baixo", "Farol baixo", "Ligue o farol baixo."),
-    FarolAlto("farol_alto", "Farol alto", "Ligue o farol alto."),
+    FarolAlto("farol_alto", "Farol alto", "Ligue o FAROL BAIXO primeiro e depois o FAROL ALTO (a luz azul acende no painel)."),
     Freio("freio", "Freio", "Pise e segure o pedal do freio (alavanca em P)."),
     MarchaR("marcha_r", "Marcha R", "Com o pé no freio, coloque em R (ré)."),
     MarchaN("marcha_n", "Marcha N", "Com o pé no freio, coloque em N (neutro)."),

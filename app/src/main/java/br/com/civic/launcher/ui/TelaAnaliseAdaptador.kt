@@ -256,7 +256,7 @@ private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (
     br.com.civic.launcher.obd.SinalCan.SetaDireita -> "Ligue a seta para a DIREITA"
     br.com.civic.launcher.obd.SinalCan.Farolete -> "Ligue a LANTERNA (só a lanterna)"
     br.com.civic.launcher.obd.SinalCan.Farol -> "Ligue o FAROL BAIXO"
-    br.com.civic.launcher.obd.SinalCan.FarolAlto -> "Ligue o FAROL ALTO"
+    br.com.civic.launcher.obd.SinalCan.FarolAlto -> "Com o farol baixo já ligado, ligue o FAROL ALTO (luz azul no painel)"
     br.com.civic.launcher.obd.SinalCan.Freio -> "PISE no freio e segure"
     br.com.civic.launcher.obd.SinalCan.Porta -> "ABRA a porta do motorista"
     br.com.civic.launcher.obd.SinalCan.Cinto -> "AFIVELE o cinto do motorista"
@@ -347,7 +347,11 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
                 when (fase) {
                     0 -> Text(
                         "1. Deixe o carro na posição de referência (motor ligado, parado, freio de mão puxado, tudo desligado" +
-                            (if (alvo == br.com.civic.launcher.obd.SinalCan.MarchaP) ", alavanca em D com o pé no freio" else ", alavanca em P") + ").\n2. Toque em Começar e faça o comando que aparecer.",
+                            (when (alvo) {
+                                br.com.civic.launcher.obd.SinalCan.MarchaP -> ", alavanca em D com o pé no freio"
+                                br.com.civic.launcher.obd.SinalCan.FarolAlto -> ", alavanca em P e o FAROL BAIXO LIGADO"
+                                else -> ", alavanca em P"
+                            }) + ").\n2. Toque em Começar e faça o comando que aparecer.",
                         fontSize = 16.sp,
                     )
                     1 -> Text("Agora: ${comandoLigar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)

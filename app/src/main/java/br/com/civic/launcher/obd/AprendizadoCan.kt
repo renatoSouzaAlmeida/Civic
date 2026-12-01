@@ -16,7 +16,8 @@ object AprendizadoCan {
         Spec(SinalCan.SetaDireita, listOf(PassoAnalise.SetaDireita), setOf(PassoAnalise.SetaDireita, PassoAnalise.Alerta), true),
         Spec(SinalCan.Farolete, listOf(PassoAnalise.Farolete), setOf(PassoAnalise.Farolete, PassoAnalise.FarolBaixo, PassoAnalise.FarolAlto), false),
         Spec(SinalCan.Farol, listOf(PassoAnalise.FarolBaixo), setOf(PassoAnalise.FarolBaixo, PassoAnalise.FarolAlto), false),
-        Spec(SinalCan.FarolAlto, listOf(PassoAnalise.FarolAlto), setOf(PassoAnalise.FarolAlto), false),
+        // Farol alto só funciona com o farol baixo ligado: compara só com o passo do farol baixo.
+        Spec(SinalCan.FarolAlto, listOf(PassoAnalise.FarolAlto), setOf(PassoAnalise.FarolAlto), false, contra = setOf(PassoAnalise.FarolBaixo)),
         Spec(SinalCan.Freio, listOf(PassoAnalise.Freio), setOf(PassoAnalise.Freio, PassoAnalise.MarchaR, PassoAnalise.MarchaN, PassoAnalise.MarchaD, PassoAnalise.MarchaP), false),
         Spec(SinalCan.Porta, listOf(PassoAnalise.Porta), setOf(PassoAnalise.Porta), false),
         Spec(SinalCan.Cinto, listOf(PassoAnalise.Cinto), setOf(PassoAnalise.Cinto), false),

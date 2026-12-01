@@ -71,6 +71,13 @@ class Veiculo private constructor(ctx: Context) {
 
     init {
         carregar()
+        // Uma vez: apaga os abastecimentos automáticos falsos de 28/11 a 01/12/2026 (oscilação do sensor do tanque com o
+        // carro parado, sempre partindo de 60% ou mais). Já foram marcados como removidos na nuvem.
+        if (!prefs.getBoolean("limpeza_abast_falsos_1", false)) {
+            val desde = 1795824000000L // 28/11/2026 00:00 UTC
+            abastecimentos.filter { it.automatico && it.data >= desde && (it.nivelAntes ?: 0) >= 60 }.forEach { remover(it) }
+            prefs.edit().putBoolean("limpeza_abast_falsos_1", true).apply()
+        }
     }
 
     /** Km rodados (medidos pelo computador de bordo) desde o último km conhecido. */

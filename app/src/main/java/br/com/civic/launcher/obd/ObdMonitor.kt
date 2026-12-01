@@ -117,7 +117,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 dg.marchaLenta(novo.rpm, novo.velocidade, novo.tempMotor)
                 dg.tempCambio = novo.tempCambio
             }
-            br.com.civic.launcher.AbastecimentoAuto.obter(ctx).amostra(novo.nivelCombustivel, novo.rpm, demonstracao = demo)
+            br.com.civic.launcher.AbastecimentoAuto.obter(ctx).amostra(novo.nivelCombustivel, novo.rpm, demonstracao = demo, velocidade = novo.velocidade)
         }
     private val alertas = AlertasMotor.obter(ctx)
     /** Quando cada PID respondeu pela última vez (a leitura só vale a partir daí; o valor antigo fica no painel até chegar outro). */
