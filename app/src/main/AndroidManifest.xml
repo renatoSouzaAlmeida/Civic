@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Câmera do carro (AZDOME): conectar no Wi-Fi da câmera só durante o uso (a internet continua pelos dados móveis). -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Launcher: lista todos os apps instalados (tela Apps). -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Painel de direção sobre o Waze. -->

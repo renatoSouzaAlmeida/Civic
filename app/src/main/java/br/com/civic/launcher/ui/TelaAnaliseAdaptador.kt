@@ -79,6 +79,7 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
             color = Cores.TextoSuave, fontSize = 14.sp,
         )
         SecaoConexaoObd(obd)
+        SecaoCamera()
         SecaoNotificacoesSistema()
 
         Secao("1. Varredura (o que o carro informa)") {

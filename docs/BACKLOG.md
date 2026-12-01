@@ -401,3 +401,11 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - A lista de passos marca "(em D)" e "(vazio)". Só os vazios precisam ser refeitos.
   - **Teste ao vivo guiado:** botão **Testar** em cada sinal. O app pede o comando ("Ligue a seta para a ESQUERDA"), espera o sinal acender, pede para desfazer e espera apagar. Ao fim diz se está **certo** ou **errado** (e o que mais mudou junto) e marca com um toque.
 - [x] **Conferência aos poucos (30/11/2026):** cada sinal é testado sozinho (botão Testar), com a linha de progresso "X certos · Y errados · Z a testar" e o próximo sugerido. Cada resultado fica no aparelho e vai na hora para a nuvem (`civic_relatorios`, tipo `sinais_conferidos`, com a lista de certos, errados e as regras), mesmo sem capturas no aparelho. Dá para continuar outro dia de onde parou.
+
+## Câmera do carro AZDOME M550 Pro (pedido do dono em 01/12/2026, em andamento)
+- [x] **Etapa 1: sondagem.** A câmera usa chip Novatek. Câmeras Novatek costumam ter uma API HTTP em 192.168.1.254 (`/?custom=1&cmd=...`, resposta em XML) e às vezes vídeo ao vivo por RTSP (`rtsp://192.168.1.254/liveRTSP/av4`). O manual da M550 Pro, porém, diz que o Wi-Fi é só para baixar vídeos e que o app não mostra ao vivo. Na Análise (e em Config.), **"Testar a câmera"** conecta a multimídia no Wi-Fi da câmera só durante o teste (a internet segue pelos dados móveis) e testa:
+  - o endereço da câmera e as portas abertas (80, 554, 8192, 3333…);
+  - os comandos HTTP 3016 (viva), 3012 (versão), 3014 (estado), 3017 (espaço), 3015 (lista de arquivos) e 2016;
+  - os caminhos RTSP do vídeo ao vivo.
+  - O resultado vai para a nuvem (tipo `camera`).
+- [ ] **Etapa 2 (conforme a sondagem):** atalho na launcher, lista e download dos vídeos (ex.: gravar o trecho de uma colisão ou do SOS), foto, vídeo ao vivo (se o RTSP responder) e situação da câmera (gravando, espaço livre).

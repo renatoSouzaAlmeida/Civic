@@ -240,6 +240,7 @@ fun TelaConfig() {
             VolumeAuto()
             AvisosCelular()
             SecaoNotificacoesSistema()
+            SecaoCamera()
             SecaoLuzesCan()
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
