@@ -409,3 +409,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - os caminhos RTSP do vídeo ao vivo.
   - O resultado vai para a nuvem (tipo `camera`).
 - [ ] **Etapa 2 (conforme a sondagem):** atalho na launcher, lista e download dos vídeos (ex.: gravar o trecho de uma colisão ou do SOS), foto, vídeo ao vivo (se o RTSP responder) e situação da câmera (gravando, espaço livre).
+- [x] **Câmera: não conectou (01/12/2026).** Três tentativas no Wi-Fi 5G (`M550Pro_065f38_5G`) terminaram em "não conectou". A sondagem agora registra:
+  - se a central tem Wi-Fi 5 GHz e se enxerga a rede da câmera (faixa e sinal);
+  - quanto tempo levou para falhar.
+  - Ela também usa a conexão feita à mão: se a central já estiver no Wi-Fi da câmera, testa direto.
+  - A tela diz o motivo provável: sem 5 GHz, trocar a câmera para 2,4G; recusa na hora, ligar à mão.

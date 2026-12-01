@@ -48,12 +48,36 @@ object CameraCarro {
         if (ocupado) return
         if (Build.VERSION.SDK_INT < 29) { situacao = "Esta multimídia é anterior ao Android 10: a conexão automática com a câmera não está disponível."; return }
         ocupado = true; linhas.clear()
-        situacao = "Conectando no Wi-Fi da câmera (${ssid(ctx)})… se o Android perguntar, toque em Conectar."
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val resultado0 = JSONObject().put("ssid", ssid(ctx)).put("em", System.currentTimeMillis()).put("sdk", Build.VERSION.SDK_INT)
+        // 1) Já está no Wi-Fi da câmera (ligado à mão em Configurações > Wi-Fi)? Usa essa conexão direto.
+        val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+        val atual = runCatching { @Suppress("DEPRECATION") wm.connectionInfo?.ssid?.trim('"') }.getOrNull()
+        val redeWifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        if (redeWifi != null && atual == ssid(ctx)) {
+            resultado0.put("modo", "wifi_ja_conectado")
+            situacao = "A multimídia já está no Wi-Fi da câmera. Testando o que ela responde…"
+            thread(name = "camera") {
+                runCatching { testar(cm, redeWifi, resultado0) }.onFailure { resultado0.put("erro", it.toString()) }
+                principal.post { terminar(ctx, resultado0) }
+            }
+            return
+        }
+        // 2) Redes que a multimídia enxerga agora: a câmera aparece? Em qual faixa (2,4 ou 5 GHz)?
+        val visiveis = runCatching { wm.scanResults.orEmpty() }.getOrDefault(emptyList())
+        val daCamera = visiveis.filter { it.SSID.orEmpty().startsWith("M550Pro") || it.SSID == ssid(ctx) }
+        resultado0.put("ve_5ghz", runCatching { wm.is5GHzBandSupported }.getOrNull() ?: JSONObject.NULL)
+            .put("redes_camera", JSONArray().apply { daCamera.forEach { put(JSONObject().put("ssid", it.SSID).put("mhz", it.frequency).put("sinal", it.level)) } })
+            .put("redes_visiveis", visiveis.size)
+        linha("Multimídia: Android SDK ${Build.VERSION.SDK_INT} · Wi-Fi 5 GHz: ${runCatching { if (wm.is5GHzBandSupported) "sim" else "NÃO" }.getOrDefault("?")} · ${visiveis.size} redes visíveis")
+        if (daCamera.isEmpty()) linha("A rede da câmera NÃO aparece na lista de redes da multimídia.")
+        daCamera.forEach { linha("Câmera vista: ${it.SSID} · ${if (it.frequency > 4000) "5 GHz" else "2,4 GHz"} (${it.frequency} MHz) · sinal ${it.level} dBm") }
+        situacao = "Conectando no Wi-Fi da câmera (${ssid(ctx)})… se o Android perguntar, toque em Conectar."
+        val inicio = System.currentTimeMillis()
         val spec = WifiNetworkSpecifier.Builder().setSsid(ssid(ctx)).apply { if (senha(ctx).isNotEmpty()) setWpa2Passphrase(senha(ctx)) }.build()
         val pedido = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).setNetworkSpecifier(spec).build()
-        val resultado = JSONObject().put("ssid", ssid(ctx)).put("em", System.currentTimeMillis())
+        val resultado = resultado0.put("modo", "pedido_ao_android")
         val cb = object : ConnectivityManager.NetworkCallback() {
             @Volatile var usada = false
             override fun onAvailable(rede: Network) {
@@ -70,8 +94,15 @@ object CameraCarro {
             }
             override fun onUnavailable() {
                 principal.post {
-                    resultado.put("erro", "nao_conectou")
-                    situacao = "Não conectou no Wi-Fi da câmera. Confira se ela está ligada, o nome da rede e a senha."
+                    val ms = System.currentTimeMillis() - inicio
+                    resultado.put("erro", "nao_conectou").put("falhou_em_ms", ms).put("linhas", JSONArray(linhas.toList()))
+                    val cincoSemSuporte = runCatching { !wm.is5GHzBandSupported }.getOrDefault(false) || daCamera.isEmpty()
+                    situacao = when {
+                        daCamera.isEmpty() && ssid(ctx).endsWith("_5G") -> "Não conectou: a multimídia não enxerga a rede 5G da câmera (provavelmente o Wi-Fi dela é só 2,4 GHz). No menu da câmera, troque o Wi-Fi para 2,4G, corrija o nome da rede aqui (sem o _5G) e teste de novo."
+                        cincoSemSuporte -> "Não conectou: a multimídia não enxerga a rede da câmera. Confira se o Wi-Fi da câmera está ligado e em 2,4G."
+                        ms < 3_000 -> "Não conectou: o Android recusou na hora (esta central pode não aceitar a conexão automática). Ligue à mão: Configurações do Android > Wi-Fi > ${ssid(ctx)} (senha ${senha(ctx)}) e toque em Testar de novo."
+                        else -> "Não conectou no Wi-Fi da câmera. Confira a senha, ou ligue à mão em Configurações do Android > Wi-Fi e teste de novo."
+                    }
                     ocupado = false
                     AnaliseAdaptador.obter(ctx).enviarRelatorio("camera", resultado)
                 }
