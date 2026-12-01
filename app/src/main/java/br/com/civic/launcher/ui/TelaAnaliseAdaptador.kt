@@ -387,7 +387,8 @@ private fun passosDe(s: br.com.civic.launcher.obd.SinalCan): List<PassoAnalise> 
  */
 @Composable
 private fun RefazerPasso(obd: ObdMonitor, a: AnaliseAdaptador, sinal: br.com.civic.launcher.obd.SinalCan, aoFechar: () -> Unit) {
-    val mapa = remember { br.com.civic.launcher.obd.MapaCan.obter(androidx.compose.ui.platform.LocalContext.current) }
+    val ctxR = androidx.compose.ui.platform.LocalContext.current
+    val mapa = remember { br.com.civic.launcher.obd.MapaCan.obter(ctxR) }
     val passos = passosDe(sinal)
     androidx.compose.material3.AlertDialog(
         onDismissRequest = aoFechar,
