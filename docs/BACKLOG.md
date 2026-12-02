@@ -493,3 +493,4 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - **Modo ECON e VSA (assistente de estabilidade):** dois sinais novos, com 4 passos no teste guiado (ECON ligado/desligado, VSA ativo/desligado, comparados em par porque ficam como o dono deixou), testes ao vivo que partem do estado atual, tiles na faixa do câmbio do layout Modular + Comandos e histórico da viagem (`econ_s`, `vsa_desligado_s`, `vsa_desligado_vezes`). O "assistente de direção" foi entendido como o VSA (botão VSA OFF visto na foto do volante).
 - Porta aberta falsa fora do P: quadros truncados descartados, porta/cinto só mudam após 2 leituras iguais e o evento exige 2 s de porta aberta andando.
 - Tile do VSA renomeado para Controle de tração (VSA).
+- Tile do VSA com o ícone do painel (carro com marcas de derrapagem e OFF).

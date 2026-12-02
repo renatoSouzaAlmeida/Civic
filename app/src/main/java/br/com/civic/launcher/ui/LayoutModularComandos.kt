@@ -145,7 +145,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                         Icon(Icons.Filled.Eco, null, tint = c, modifier = m)
                     }
                     TileCompacto("Controle de tração (VSA)", d.vsaOff, mapeado(SinalCan.VsaOff), conferido(SinalCan.VsaOff), "DESLIGADO", "ativo", true, Modifier.weight(2.1f).fillMaxHeight()) { c, m ->
-                        Icon(Icons.Filled.Shield, null, tint = c, modifier = m)
+                        IconeVsaOff(c, m)
                     }
                 }
             }
@@ -250,5 +250,32 @@ private fun TileCompacto(
                 color = if (ligado) corLigado else Cores.TextoSuave, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             )
         }
+    }
+}
+
+
+/** Símbolo do painel do Civic: carro de frente com as marcas de derrapagem e a palavra OFF. */
+@Composable
+private fun IconeVsaOff(cor: Color, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        androidx.compose.foundation.Canvas(Modifier.weight(1f).aspectRatio(1f)) {
+            val w = size.width; val h = size.height
+            val fino = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            // carroceria: capô, teto e laterais
+            val carro = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.22f, h * 0.50f); lineTo(w * 0.30f, h * 0.22f); lineTo(w * 0.70f, h * 0.22f); lineTo(w * 0.78f, h * 0.50f)
+                lineTo(w * 0.78f, h * 0.62f); lineTo(w * 0.22f, h * 0.62f); close()
+            }
+            drawPath(carro, cor)
+            drawRect(Cores.Chip, androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.28f), androidx.compose.ui.geometry.Size(w * 0.32f, h * 0.12f))
+            // marcas de derrapagem em S
+            for (x in listOf(0.34f, 0.66f)) {
+                val marca = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * x, h * 0.68f); cubicTo(w * (x - 0.12f), h * 0.76f, w * (x + 0.12f), h * 0.84f, w * x, h * 0.98f)
+                }
+                drawPath(marca, cor, style = fino)
+            }
+        }
+        Text("OFF", color = cor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
