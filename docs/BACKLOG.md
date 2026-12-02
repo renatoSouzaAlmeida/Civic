@@ -494,3 +494,6 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 - Porta aberta falsa fora do P: quadros truncados descartados, porta/cinto só mudam após 2 leituras iguais e o evento exige 2 s de porta aberta andando.
 - Tile do VSA renomeado para Controle de tração (VSA).
 - Tile do VSA com o ícone do painel (carro com marcas de derrapagem e OFF).
+- Vigia da nuvem (civic-vigia v2) ignora vaga quando o último ponto de GPS é mais de 10 min mais antigo que o último sinal do carro (evita "Carro estacionado" falso).
+- Vaga rápida em P/N: depois do aviso com coordenadas, sai um complemento "Endereço da vaga" quando houver rede.
+- Tema automático também fica escuro com a lanterna acesa (sinal do carro), além do horário.

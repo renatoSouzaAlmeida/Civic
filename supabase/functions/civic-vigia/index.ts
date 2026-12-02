@@ -50,6 +50,8 @@ async function vigiar(): Promise<number> {
     let lat = Number(st.lat), lon = Number(st.lon), quando = st.atualizado_em as string, vel = st.vel;
     const p = (await consulta(`civic_posicoes?dispositivo=eq.${tk}&select=lat,lon,em,vel&order=em.desc&limit=1`))[0];
     if (p && Date.parse(p.em) > t) { lat = Number(p.lat); lon = Number(p.lon); quando = p.em; vel = p.vel; }
+    // GPS antigo demais (sem sinal/internet no trecho): o último ponto do trajeto ficou muito antes do último sinal do carro.
+    if (p && t - Date.parse(p.em) > 10 * 60_000) continue;
     // Sumiu andando: mais provável que tenha perdido a internet do que estacionado.
     if (vel != null && Number(vel) > 8) continue;
     // O próprio aparelho já avisou essa vaga (ex.: botão Estacionado)?

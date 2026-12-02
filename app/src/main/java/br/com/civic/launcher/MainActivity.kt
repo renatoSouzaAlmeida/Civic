@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import br.com.civic.launcher.obd.EstadoObd
 import br.com.civic.launcher.obd.ObdMonitor
 import br.com.civic.launcher.ui.ModoTema
 import kotlinx.coroutines.delay
@@ -55,7 +56,9 @@ class MainActivity : ComponentActivity() {
                     value = horaAtual()
                 }
             }
-            CivicTheme(modoTema.escuro(hora)) {
+            // No automático, a lanterna acesa (sinal do carro) também ativa o tema escuro, além do horário.
+            val lanterna = obd.estado == EstadoObd.Conectado && obd.dados.farolete == true
+            CivicTheme(modoTema.escuro(hora) || (modoTema == ModoTema.Automatico && lanterna)) {
                 HomeScreen(monitor, atualizador, sensores, obd, modoTema) { alternarTema() }
             }
         }

@@ -125,7 +125,15 @@ class LocalEstacionamento private constructor(private val ctx: Context) {
         atual = novo
         gravar(novo)
         viajando = false
-        if (rapido) { avisar(novo, manual); return true } // ignição caindo: manda já, só com as coordenadas
+        if (rapido) {
+            avisar(novo, manual) // ignição caindo: manda já, só com as coordenadas
+            // Depois, com o endereço (quando houver rede), manda um complemento curto.
+            fila.execute {
+                val endereco = endereco(local.latitude, local.longitude) ?: return@execute
+                principal.post { atual = novo.copy(endereco = endereco); gravar(atual!!); Nuvem.obter(ctx).avisar("estacionamento", "🏠 Endereço da vaga: $endereco") }
+            }
+            return true
+        }
         fila.execute {
             val endereco = endereco(local.latitude, local.longitude)
             val completo = novo.copy(endereco = endereco)
