@@ -292,7 +292,7 @@ private fun ModalAnaliseGeral(aoFechar: () -> Unit) {
     val sub = when {
         AnaliseGeral.rodando -> AnaliseGeral.etapa
         itens.isEmpty() -> "Toque em Analisar"
-        else -> "$problemas problema(s) · $atencao ponto(s) de atenção · " + when (AnaliseGeral.enviado) { true -> "relatório enviado"; false -> "não enviado"; null -> "" }
+        else -> "$problemas problema(s) · $atencao ponto(s) de atenção · " + when (AnaliseGeral.enviado) { true -> "relatório enviado"; false -> if (AnaliseGeral.guardado) "guardado (sai com internet)" else "não enviado"; null -> "" }
     }
     JanelaHome(
         "Análise geral", sub, Icons.Filled.Insights, aoFechar,
@@ -305,7 +305,7 @@ private fun ModalAnaliseGeral(aoFechar: () -> Unit) {
             Text(AnaliseGeral.etapa, color = Cores.Texto, fontSize = 16.sp)
         }
         if (!AnaliseGeral.rodando && AnaliseGeral.enviado != null) Text(
-            AnaliseGeral.etapa, color = if (AnaliseGeral.enviado == true) Cores.Ok else Cores.Vermelho, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            AnaliseGeral.etapa, color = if (AnaliseGeral.enviado == true) Cores.Ok else if (AnaliseGeral.guardado) Cores.Amarelo else Cores.Vermelho, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
         )
         itens.groupBy { it.grupo }.forEach { (grupo, lista) ->
             Column(

@@ -15,6 +15,7 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
     // Estado de borda (não vai para o JSON final).
     private var setaEsqEm = 0L; private var setaDirEm = 0L; private var alertaEm = 0L
     private var primeira = 0L
+    private var vsaAntes = false
     private var pilotoAntes = false; private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaAntes = false
     private var cargaSoma = 0.0; private var cargaN = 0; private var acelSoma = 0.0; private var acelN = 0
     private var stftSoma = 0.0; private var stftN = 0; private var ltftSoma = 0.0; private var ltftN = 0
@@ -54,6 +55,10 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
         if (d.arCondicionado != null) { disponivel("ar_condicionado"); if (d.arCondicionado) soma("ar_condicionado_ms", dt) }
         if (d.pilotoAutomatico != null) { disponivel("piloto_automatico")
             if (d.pilotoAutomatico) { soma("piloto_automatico_ms", dt); if (!pilotoAntes) mais1("piloto_automatico_vezes") }; pilotoAntes = d.pilotoAutomatico }
+        // ---- Modo ECON e VSA (controle de estabilidade)
+        if (d.econ != null) { disponivel("econ"); if (d.econ) soma("econ_ms", dt) }
+        if (d.vsaOff != null) { disponivel("vsa")
+            if (d.vsaOff) { soma("vsa_desligado_ms", dt); if (!vsaAntes) mais1("vsa_desligado_vezes") }; vsaAntes = d.vsaOff }
         // ---- Freio
         if (d.freio != null) { disponivel("freio")
             if (d.freio) { soma("freio_ms", dt); if (!freioAntes) mais1("freadas") }; freioAntes = d.freio }

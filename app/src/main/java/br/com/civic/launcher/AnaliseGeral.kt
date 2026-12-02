@@ -44,13 +44,16 @@ object AnaliseGeral {
         private set
     var concluidaEm by mutableStateOf(0L)
         private set
+    /** Sem internet: o relatório ficou guardado no aparelho e sobe sozinho depois. */
+    var guardado by mutableStateOf(false)
+        private set
 
     private fun permitido(ctx: Context, p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
 
     suspend fun executar(context: Context) {
         if (rodando) return
         val ctx = context.applicationContext
-        rodando = true; enviado = null; itens.clear()
+        rodando = true; enviado = null; guardado = false; itens.clear()
         val j = JSONObject().put("gerado_em", System.currentTimeMillis())
         fun item(grupo: String, nome: String, nivel: NivelItem, detalhe: String) { itens += ItemAnalise(grupo, nome, nivel, detalhe) }
         try {
@@ -166,7 +169,8 @@ object AnaliseGeral {
             val limite = SystemClock.elapsedRealtime() + 20_000
             while (ok == null && SystemClock.elapsedRealtime() < limite) delay(300)
             enviado = ok == true
-            etapa = if (ok == true) "Relatório enviado para a nuvem." else "Não foi possível enviar agora (sem internet?). Tente de novo."
+            guardado = ok == false
+            etapa = if (ok == true) "Relatório enviado para a nuvem." else "Sem internet agora: o relatório ficou guardado no aparelho e sobe sozinho quando houver conexão."
         } catch (e: Exception) {
             etapa = "Erro na análise: ${e.message}"
             enviado = false

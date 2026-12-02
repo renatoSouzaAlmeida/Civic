@@ -45,6 +45,7 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
         Column(Modifier.weight(1f)) {
             val semDados = a.varredura.isEmpty() && a.capturas.isEmpty()
             val (texto, cor) = when {
+                br.com.civic.launcher.FilaRelatorios.pendentes > 0 -> "⏳ ${br.com.civic.launcher.FilaRelatorios.pendentes} relatório(s) guardado(s) no aparelho: sobem sozinhos quando houver internet" to Cores.Amarelo
                 a.salvando -> "Salvando e conferindo na nuvem…" to Cores.Destaque
                 semDados -> "Nenhum dado de teste neste aparelho." to Cores.TextoSuave
                 a.pendente -> "⚠ Há capturas ainda não salvas na nuvem" to Cores.Amarelo
@@ -213,6 +214,7 @@ internal val todosSinaisTeste = listOf(
     br.com.civic.launcher.obd.SinalCan.Porta, br.com.civic.launcher.obd.SinalCan.Cinto, br.com.civic.launcher.obd.SinalCan.MarchaP,
     br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD, br.com.civic.launcher.obd.SinalCan.MarchaS,
     br.com.civic.launcher.obd.SinalCan.ArCondicionado, br.com.civic.launcher.obd.SinalCan.Piloto, br.com.civic.launcher.obd.SinalCan.Alerta,
+    br.com.civic.launcher.obd.SinalCan.Econ, br.com.civic.launcher.obd.SinalCan.VsaOff,
 )
 
 /** Estado de um sinal na leitura atual (null = sem leitura). */
@@ -234,6 +236,8 @@ internal fun estadoSinal(d: br.com.civic.launcher.obd.DadosObd, s: br.com.civic.
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> d.arCondicionado
     br.com.civic.launcher.obd.SinalCan.Piloto -> d.pilotoAutomatico
     br.com.civic.launcher.obd.SinalCan.Alerta -> d.alerta
+    br.com.civic.launcher.obd.SinalCan.Econ -> d.econ
+    br.com.civic.launcher.obd.SinalCan.VsaOff -> d.vsaOff
 }
 
 private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (s) {
@@ -254,6 +258,8 @@ private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> "Ligue o AR-CONDICIONADO (luz do A/C acesa)"
     br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte o botão do PILOTO AUTOMÁTICO (luz CRUISE acesa)"
     br.com.civic.launcher.obd.SinalCan.Alerta -> "Ligue o PISCA-ALERTA"
+    br.com.civic.launcher.obd.SinalCan.Econ -> "Aperte o botão ECON (a luz verde da folha acende no painel)"
+    br.com.civic.launcher.obd.SinalCan.VsaOff -> "Segure o botão VSA OFF até acender a luz VSA OFF no painel"
 }
 
 private fun comandoDesligar(s: br.com.civic.launcher.obd.SinalCan): String = when (s) {
@@ -263,6 +269,8 @@ private fun comandoDesligar(s: br.com.civic.launcher.obd.SinalCan): String = whe
     br.com.civic.launcher.obd.SinalCan.MarchaP -> "Com o pé no freio, coloque em D"
     br.com.civic.launcher.obd.SinalCan.MarchaR, br.com.civic.launcher.obd.SinalCan.MarchaN, br.com.civic.launcher.obd.SinalCan.MarchaD, br.com.civic.launcher.obd.SinalCan.MarchaS -> "Volte para P"
     br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte de novo o botão do piloto automático (luz apagada)"
+    br.com.civic.launcher.obd.SinalCan.Econ -> "Aperte o botão ECON de novo (a luz verde apaga)"
+    br.com.civic.launcher.obd.SinalCan.VsaOff -> "Aperte VSA OFF de novo para religar o VSA (a luz apaga)"
     else -> "Desligue de novo"
 }
 
@@ -292,9 +300,11 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
     val ctxT = androidx.compose.ui.platform.LocalContext.current
     val confiaveis = remember { br.com.civic.launcher.obd.MapaCan.obter(ctxT).confirmados }
 
+    // ECON e VSA ficam como o dono deixou (ligado ou desligado): o teste parte do estado atual e inverte duas vezes.
+    var invertido by remember { mutableStateOf(false) }
     LaunchedEffect(fase) {
         if (fase == 1 || fase == 2) {
-            val quer = fase == 1
+            val quer = (fase == 1) != invertido
             restante = 25
             val fim = System.currentTimeMillis() + 25_000
             var visto = false
@@ -314,9 +324,9 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
                 kotlinx.coroutines.delay(300)
             }
             when {
-                !visto && quer -> { resultado = false; detalhe = "O app não viu o sinal acender. Este sinal está ERRADO (ou o comando não foi feito)."; fase = 3 }
-                !visto -> { resultado = false; detalhe = "O sinal acendeu, mas não apagou ao desfazer o comando: está ERRADO."; fase = 3 }
-                quer -> fase = 2
+                !visto && fase == 1 -> { resultado = false; detalhe = "O app não viu o sinal mudar. Este sinal está ERRADO (ou o comando não foi feito)."; fase = 3 }
+                !visto -> { resultado = false; detalhe = "O sinal mudou, mas não voltou ao desfazer o comando: está ERRADO."; fase = 3 }
+                fase == 1 -> fase = 2
                 outros.isNotEmpty() -> { resultado = false; detalhe = "Funcionou, mas também mudou: " + outros.keys.joinToString { it.rotulo } + ". Pode estar pegando o item errado."; fase = 3 }
                 else -> { resultado = true; detalhe = "O app viu acender e apagar no momento certo. Está CERTO."; fase = 3 }
             }
@@ -341,8 +351,8 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
                             }) + ").\n2. Toque em Começar e faça o comando que aparecer.",
                         fontSize = 16.sp,
                     )
-                    1 -> Text("Agora: ${comandoLigar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)
-                    2 -> Text("Acendeu! Agora: ${comandoDesligar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)
+                    1 -> Text("Agora: ${if (invertido) comandoDesligar(alvo) else comandoLigar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)
+                    2 -> Text("O app viu! Agora: ${if (invertido) comandoLigar(alvo) else comandoDesligar(alvo)}\n(esperando… ${restante}s)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cores.Destaque)
                     else -> Text((if (resultado == true) "✓ " else "✗ ") + detalhe, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         color = if (resultado == true) Cores.Ok else Cores.Vermelho)
                 }
@@ -352,7 +362,11 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
             when (fase) {
                 0 -> androidx.compose.material3.TextButton(onClick = {
                     inicial = todos.associateWith { estadoSinal(obd.dados, it) }; outros.clear(); seguidas.clear()
-                    if (estadoSinal(obd.dados, alvo) == true) { resultado = false; detalhe = "O sinal já está aceso na posição de referência: está ERRADO (ou falta voltar à referência)."; fase = 3 } else fase = 1
+                    val ehInterruptor = alvo == br.com.civic.launcher.obd.SinalCan.Econ || alvo == br.com.civic.launcher.obd.SinalCan.VsaOff
+                    if (estadoSinal(obd.dados, alvo) == true) {
+                        if (ehInterruptor) { invertido = true; fase = 1 }
+                        else { resultado = false; detalhe = "O sinal já está aceso na posição de referência: está ERRADO (ou falta voltar à referência)."; fase = 3 }
+                    } else fase = 1
                 }) { Text("Começar", fontSize = 18.sp) }
                 3 -> androidx.compose.material3.TextButton(onClick = { aoTerminar(resultado) }) { Text(if (resultado == true) "Marcar como certo" else "Marcar como errado", fontSize = 18.sp) }
                 else -> {}
@@ -382,6 +396,8 @@ private fun passosDe(s: br.com.civic.launcher.obd.SinalCan): List<PassoAnalise> 
     br.com.civic.launcher.obd.SinalCan.MarchaS -> listOf(PassoAnalise.MarchaS)
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> listOf(PassoAnalise.ArDesligado, PassoAnalise.ArLigado)
     br.com.civic.launcher.obd.SinalCan.Piloto -> listOf(PassoAnalise.Cruzeiro)
+    br.com.civic.launcher.obd.SinalCan.Econ -> listOf(PassoAnalise.EconDesligado, PassoAnalise.EconLigado)
+    br.com.civic.launcher.obd.SinalCan.VsaOff -> listOf(PassoAnalise.VsaAtivo, PassoAnalise.VsaDesligado)
 }
 
 /**

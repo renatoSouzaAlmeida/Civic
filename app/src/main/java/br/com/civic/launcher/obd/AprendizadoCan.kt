@@ -34,6 +34,9 @@ object AprendizadoCan {
         Spec(SinalCan.MarchaS, listOf(PassoAnalise.MarchaS), setOf(PassoAnalise.MarchaS), false),
         // A/C: nos outros passos ele podia estar ligado ou não; compara só "A/C ligado" com "A/C desligado".
         Spec(SinalCan.ArCondicionado, listOf(PassoAnalise.ArLigado), setOf(PassoAnalise.ArLigado), false, contra = setOf(PassoAnalise.ArDesligado)),
+        // ECON e VSA: ficam ligados ou desligados nos outros passos sem aviso: compara só o par ligado × desligado.
+        Spec(SinalCan.Econ, listOf(PassoAnalise.EconLigado), setOf(PassoAnalise.EconLigado), false, contra = setOf(PassoAnalise.EconDesligado)),
+        Spec(SinalCan.VsaOff, listOf(PassoAnalise.VsaDesligado), setOf(PassoAnalise.VsaDesligado), false, contra = setOf(PassoAnalise.VsaAtivo)),
         // Piloto automático (botão principal): desligado em todos os outros passos.
         Spec(SinalCan.Piloto, listOf(PassoAnalise.Cruzeiro), setOf(PassoAnalise.Cruzeiro), false),
         // P: todos os passos foram feitos em P, menos R, N e D.

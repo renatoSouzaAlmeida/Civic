@@ -75,6 +75,9 @@ data class DadosObd(
     val porta: Boolean? = null,
     val arCondicionado: Boolean? = null,
     val neblina: Boolean? = null,
+    /** Botão ECON (modo econômico) ligado e botão VSA OFF acionado (controle de estabilidade desligado). */
+    val econ: Boolean? = null,
+    val vsaOff: Boolean? = null,
     /** Posição da alavanca: 'P', 'R', 'N', 'D' ou 'S'. */
     val marcha: Char? = null,
 )
@@ -1277,6 +1280,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             farolAlto = ativo(SinalCan.FarolAlto) ?: d.farolAlto, freio = ativo(SinalCan.Freio) ?: d.freio,
             cinto = ativo(SinalCan.Cinto) ?: d.cinto, porta = ativo(SinalCan.Porta) ?: d.porta, marcha = marcha,
             arCondicionado = ativo(SinalCan.ArCondicionado) ?: d.arCondicionado,
+            econ = ativo(SinalCan.Econ) ?: d.econ, vsaOff = ativo(SinalCan.VsaOff) ?: d.vsaOff,
         )
     }
 

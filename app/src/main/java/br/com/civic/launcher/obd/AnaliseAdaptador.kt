@@ -33,6 +33,10 @@ enum class PassoAnalise(val chave: String, val rotulo: String, val instrucao: St
     Cinto("cinto", "Cinto", "Afivele o cinto do motorista."),
     ArLigado("ar_ligado", "A/C ligado", "Motor ligado: ligue o ar-condicionado (luz do botão A/C acesa)."),
     ArDesligado("ar_desligado", "A/C desligado", "Motor ligado: desligue o ar-condicionado (luz do botão A/C apagada; a ventilação pode ficar)."),
+    EconLigado("econ_ligado", "ECON ligado", "Ligue o modo ECON (botão da folha): a luz verde ECON acende no painel. Capture e depois desligue de novo."),
+    EconDesligado("econ_desligado", "ECON desligado", "Deixe o modo ECON DESLIGADO (luz verde apagada) e capture."),
+    VsaAtivo("vsa_ativo", "VSA ativo", "Deixe o VSA ATIVO (normal, sem a luz VSA OFF no painel) e capture."),
+    VsaDesligado("vsa_desligado", "VSA desligado", "Segure o botão VSA OFF até acender a luz VSA OFF no painel e capture. Depois aperte de novo para religar."),
     Cruzeiro("cruzeiro", "Piloto automático", "Aperte o botão principal do piloto automático (CRUISE MAIN): a luz CRUISE acende no painel."),
 }
 
@@ -68,7 +72,13 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
     var aprendidos by mutableStateOf<Map<SinalCan, RegraCan>>(emptyMap())
         private set
 
-    init { carregar(); aprender() }
+    init {
+        carregar(); aprender(); FilaRelatorios.contar(ctx)
+        // O que ficou guardado sem internet acaba de subir: a análise confere no banco.
+        FilaRelatorios.aoEnviar = { tipo ->
+            if (tipo == "analise_adaptador") principal.post { enviadoEm = maxOf(alteradoEm, System.currentTimeMillis()); prefs.edit().putLong("enviado_em", enviadoEm).apply(); verificarNaNuvem() }
+        }
+    }
 
     /** Guarda a varredura (em disco também) e agenda o envio automático. */
     fun guardarVarredura(linhas: List<LinhaVarredura>) { varredura = linhas; varreduraEm = System.currentTimeMillis(); salvar() }
@@ -163,11 +173,10 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
         if (varredura.isEmpty() && capturas.isEmpty()) { if (!automatico) situacao = "Nada para enviar ainda: rode a varredura ou um passo do teste."; return }
         if (automatico && ocupado) { principal.postDelayed(envioAutomatico, 20_000); return }
         situacao = if (automatico) "Enviando o relatório sozinho para a nuvem…" else "Enviando relatório para a nuvem…"
-        val corpo = JSONObject().put("dispositivo", Nuvem.obter(ctx).token).put("tipo", "analise_adaptador").put("dados", relatorio())
         val versao = alteradoEm
         salvando = true
-        Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal") { ok ->
-            if (!ok) { salvando = false; situacao = "Não foi possível enviar agora (sem internet?). Tente de novo."; return@enviarJson }
+        FilaRelatorios.enfileirar(ctx, "analise_adaptador", relatorio()) { subiu ->
+            if (!subiu) { salvando = false; situacao = "Sem internet agora: o relatório ficou guardado no aparelho e sobe sozinho quando houver conexão."; return@enfileirar }
             enviadoEm = maxOf(versao, System.currentTimeMillis())
             prefs.edit().putLong("enviado_em", enviadoEm).apply()
             verificarNaNuvem()
@@ -216,8 +225,8 @@ class AnaliseAdaptador private constructor(private val ctx: Context) {
 
     /** Grava um relatório qualquer em civic_relatorios. */
     fun enviarRelatorio(tipo: String, dados: JSONObject, aoTerminar: (Boolean) -> Unit = {}) {
-        val corpo = JSONObject().put("dispositivo", Nuvem.obter(ctx).token).put("tipo", tipo).put("dados", dados)
-        Nuvem.obter(ctx).enviarJson("/rest/v1/civic_relatorios", corpo.toString(), "return=minimal", aoTerminar)
+        // Vai para a fila do aparelho: sem internet (garagem) fica guardado e sobe sozinho quando houver conexão.
+        FilaRelatorios.enfileirar(ctx, tipo, dados, aoTerminar)
     }
 
     fun limpar() { MapaCan.obter(ctx).limparErrados(); varredura = emptyList(); capturas.clear(); situacao = "Teste limpo: pode começar pela Base."; enviadoEm = 0L; alteradoEm = 0L; confirmacaoNuvem = null; prefs.edit().clear().apply(); principal.removeCallbacks(envioAutomatico) }

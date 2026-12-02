@@ -9,7 +9,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.EventSeat
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.Stop
@@ -123,8 +125,8 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                     }
                 }
                 // Câmbio: P R N D.
-                Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Câmbio", color = Cores.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(70.dp))
+                Row(Modifier.fillMaxWidth().height(62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Câmbio", color = Cores.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
                     listOf('P' to SinalCan.MarchaP, 'R' to SinalCan.MarchaR, 'N' to SinalCan.MarchaN, 'D' to SinalCan.MarchaD, 'S' to SinalCan.MarchaS).forEach { (letra, s) ->
                         val ativa = d.marcha == letra && mapeado(s)
                         Box(
@@ -134,10 +136,16 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                             contentAlignment = Alignment.Center,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("$letra", color = if (ativa) Cores.Ok else if (mapeado(s)) Cores.Texto else Cores.TextoSuave.copy(alpha = 0.5f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("$letra", color = if (ativa) Cores.Ok else if (mapeado(s)) Cores.Texto else Cores.TextoSuave.copy(alpha = 0.5f), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(if (!mapeado(s)) "—" else if (conferido(s)) "✓" else "?", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
                             }
                         }
+                    }
+                    TileCompacto("ECON", d.econ, mapeado(SinalCan.Econ), conferido(SinalCan.Econ), "ligado", "desligado", false, Modifier.weight(2.1f).fillMaxHeight()) { c, m ->
+                        Icon(Icons.Filled.Eco, null, tint = c, modifier = m)
+                    }
+                    TileCompacto("VSA", d.vsaOff, mapeado(SinalCan.VsaOff), conferido(SinalCan.VsaOff), "DESLIGADO", "ativo", true, Modifier.weight(2.1f).fillMaxHeight()) { c, m ->
+                        Icon(Icons.Filled.Shield, null, tint = c, modifier = m)
                     }
                 }
             }
@@ -214,5 +222,33 @@ private fun Tile(
             color = if (ligado) Cores.Ok else Cores.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
         )
         Text(if (mapeado) (if (conferido) "✓ conferido" else "a conferir") else " ", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+
+/** Comando em linha (ícone e dois textos): cabe na faixa do câmbio. [alerta] pinta o estado ligado de âmbar (ex.: VSA desligado). */
+@Composable
+private fun TileCompacto(
+    titulo: String, estado: Boolean?, mapeado: Boolean, conferido: Boolean,
+    textoLigado: String, textoDesligado: String, alerta: Boolean, modifier: Modifier,
+    icone: @Composable (Color, Modifier) -> Unit,
+) {
+    val ligado = mapeado && estado == true
+    val corLigado = if (alerta) Cores.Amarelo else Cores.Ok
+    val cor = when { !mapeado || estado == null -> Cores.TextoSuave.copy(alpha = 0.45f); estado == true -> corLigado; else -> Cores.TextoSuave }
+    val forma = RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(forma).background(if (ligado) corLigado.copy(alpha = 0.18f) else Cores.Chip)
+            .border(if (ligado) 2.dp else 1.dp, if (ligado) corLigado else Cores.ChipBorda, forma).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        icone(cor, Modifier.size(26.dp))
+        Column {
+            Text(titulo, color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(
+                when { !mapeado -> "não mapeado"; estado == null -> "sem leitura"; estado == true -> textoLigado; else -> textoDesligado } + if (mapeado && conferido) " ✓" else "",
+                color = if (ligado) corLigado else Cores.TextoSuave, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            )
+        }
     }
 }

@@ -76,6 +76,7 @@ class Telemetria private constructor(private val ctx: Context) {
             if (System.currentTimeMillis() - ultimaSincVeiculo >= 5 * 60_000L) { ultimaSincVeiculo = System.currentTimeMillis(); runCatching { Nuvem.obter(ctx).baixarESincronizar(Veiculo.obter(ctx)) } }
             runCatching { Tpms.obter(ctx).sincronizar() } // liga/desliga a procura de sensores conforme a chave em Config.
             runCatching { ComputadorBordo.obter(ctx).enviarPendentes() } // viagens que ficaram sem internet
+            runCatching { FilaRelatorios.enviarPendentes(ctx) } // relatórios da análise e das conferências guardados sem internet
             enviar(); principal.postDelayed(this, 30_000)
         }
     }
