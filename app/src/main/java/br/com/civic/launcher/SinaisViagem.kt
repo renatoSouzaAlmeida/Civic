@@ -16,7 +16,7 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
     private var setaEsqEm = 0L; private var setaDirEm = 0L; private var alertaEm = 0L
     private var primeira = 0L
     private var vsaAntes = false
-    private var pilotoAntes = false; private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaAntes = false
+    private var pilotoAntes = false; private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaDesde = 0L; private var portaAvisada = false
     private var cargaSoma = 0.0; private var cargaN = 0; private var acelSoma = 0.0; private var acelN = 0
     private var stftSoma = 0.0; private var stftN = 0; private var ltftSoma = 0.0; private var ltftN = 0
 
@@ -50,7 +50,8 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
         if (d.cinto != null) { disponivel("cinto_motorista")
             if (andando && !d.cinto) { if (j.optLong("sem_cinto_ms") == 0L) ev += Evento("sem_cinto", "Andando sem cinto (motorista)"); soma("sem_cinto_ms", dt) } }
         if (d.porta != null) { disponivel("porta")
-            if (d.porta && andando && !portaAntes) { mais1("porta_aberta_andando"); ev += Evento("porta", "Porta aberta com o carro andando") }; portaAntes = d.porta }
+            if (d.porta && andando) { portaDesde += dt; if (portaDesde >= 2_000 && !portaAvisada) { portaAvisada = true; mais1("porta_aberta_andando"); ev += Evento("porta", "Porta aberta com o carro andando") } }
+            else { portaDesde = 0; if (!d.porta) portaAvisada = false } }
         // ---- Ar-condicionado e piloto automático
         if (d.arCondicionado != null) { disponivel("ar_condicionado"); if (d.arCondicionado) soma("ar_condicionado_ms", dt) }
         if (d.pilotoAutomatico != null) { disponivel("piloto_automatico")

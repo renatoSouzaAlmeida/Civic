@@ -1137,6 +1137,17 @@ class ObdMonitor private constructor(private val ctx: Context) {
             val lista = quadros.getOrPut(l.substring(0, tamId)) { ArrayList() }
             if (lista.size < 200) lista += l.substring(tamId).chunked(2).map { it.toInt(16) }.toIntArray()
         }
+        // Quadro truncado pelo Bluetooth (menor que os outros do mesmo ID) vira leitura falsa: descarta.
+        for (lista in quadros.values) { val maior = lista.maxOfOrNull { it.size } ?: continue; lista.removeAll { it.size < maior } }
+    }
+
+    private val confirmacoes = HashMap<SinalCan, Int>()
+    /** Porta/cinto só mudam após 2 leituras iguais seguidas; null = sem leitura nova. Devolve o valor a manter. */
+    private fun estavel(s: SinalCan, novo: Boolean?, atual: Boolean?): Boolean? {
+        if (novo == null) return atual
+        if (atual == null || novo == atual) { confirmacoes[s] = 0; return novo }
+        val n = (confirmacoes[s] ?: 0) + 1
+        return if (n >= 2) { confirmacoes[s] = 0; novo } else { confirmacoes[s] = n; atual }
     }
 
     /**
@@ -1278,7 +1289,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             alerta = ativo(SinalCan.Alerta) ?: d.alerta,
             pilotoAutomatico = ativo(SinalCan.Piloto) ?: d.pilotoAutomatico,
             farolAlto = ativo(SinalCan.FarolAlto) ?: d.farolAlto, freio = ativo(SinalCan.Freio) ?: d.freio,
-            cinto = ativo(SinalCan.Cinto) ?: d.cinto, porta = ativo(SinalCan.Porta) ?: d.porta, marcha = marcha,
+            cinto = estavel(SinalCan.Cinto, ativo(SinalCan.Cinto), d.cinto), porta = estavel(SinalCan.Porta, ativo(SinalCan.Porta), d.porta), marcha = marcha,
             arCondicionado = ativo(SinalCan.ArCondicionado) ?: d.arCondicionado,
             econ = ativo(SinalCan.Econ) ?: d.econ, vsaOff = ativo(SinalCan.VsaOff) ?: d.vsaOff,
         )
