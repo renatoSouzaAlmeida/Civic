@@ -14,6 +14,7 @@ import org.json.JSONObject
 class SinaisViagem(private val j: JSONObject = JSONObject()) {
     // Estado de borda (não vai para o JSON final).
     private var setaEsqEm = 0L; private var setaDirEm = 0L; private var alertaEm = 0L
+    private var primeira = 0L
     private var pilotoAntes = false; private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaAntes = false
     private var cargaSoma = 0.0; private var cargaN = 0; private var acelSoma = 0.0; private var acelN = 0
     private var stftSoma = 0.0; private var stftN = 0; private var ltftSoma = 0.0; private var ltftN = 0
@@ -37,7 +38,7 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
         if (d.setaDireita != null) {
             if (d.setaDireita && !alerta) { if (agora - setaDirEm > 3_000) mais1("setas_direita"); setaDirEm = agora } }
         if (d.alerta != null) { disponivel("pisca_alerta")
-            if (alerta) { if (agora - alertaEm > 5_000) { mais1("pisca_alerta_vezes"); ev += Evento("pisca_alerta", "Pisca-alerta ligado" + if (andando) " com o carro andando" else "") }; alertaEm = agora; soma("pisca_alerta_s_ms", dt) } }
+            if (alerta) { if (agora - alertaEm > 5_000) { mais1("pisca_alerta_vezes"); ev += Evento("pisca_alerta", "Pisca-alerta ligado" + if (andando) " com o carro andando" else "") }; alertaEm = agora; soma("pisca_alerta_ms", dt) } }
         // ---- Faróis
         if (d.farol != null) { disponivel("farol"); if (d.farol) soma("farol_baixo_ms", dt) }
         if (d.farolete != null) { disponivel("lanterna"); if (d.farolete) soma("lanterna_ms", dt) }
@@ -65,7 +66,9 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
         // ---- Motor
         d.tempMotor?.let { max("temp_motor_max", it); if (ligado) min("temp_motor_min", it) }
         d.tempAdmissao?.let { max("temp_admissao_max", it) }
-        d.tensao?.let { if (ligado) { min("tensao_min_ligado", it); max("tensao_max", it) } }
+        // A tensão da partida (motor de arranque) cai para ~10 V: só conta depois de 20 s de motor ligado.
+        if (primeira == 0L) primeira = agora
+        d.tensao?.let { if (ligado && agora - primeira > 20_000) { min("tensao_min_ligado", it); max("tensao_max", it) } }
         d.nivelCombustivel?.let { if (!j.has("tanque_inicio_pct")) j.put("tanque_inicio_pct", it); j.put("tanque_fim_pct", it) }
         d.carga?.let { cargaSoma += it; cargaN++; j.put("carga_media_pct", Math.round(cargaSoma / cargaN)) }
         d.acelerador?.let { acelSoma += it; acelN++; j.put("acelerador_medio_pct", Math.round(acelSoma / acelN)); max("acelerador_max_pct", it) }
@@ -90,6 +93,16 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
     fun estado(): String = j.toString()
 
     companion object {
-        fun de(texto: String?): SinaisViagem = SinaisViagem(runCatching { JSONObject(texto ?: "{}") }.getOrDefault(JSONObject()))
+        /**
+         * Carrega o acumulado. O JSON final guarda os tempos em segundos (*_s) e o acumulador trabalha em milissegundos (*_ms):
+         * ao retomar uma viagem, converte de volta, senão o tempo anterior era perdido (e sobrescrito pelo do último trecho).
+         */
+        fun de(texto: String?): SinaisViagem {
+            val j = runCatching { JSONObject(texto ?: "{}") }.getOrDefault(JSONObject())
+            for (k in j.keys().asSequence().toList()) {
+                if (k.endsWith("_s") && !k.endsWith("_ms")) { val v = j.optLong(k); j.remove(k); j.put(k.removeSuffix("_s") + "_ms", v * 1000) }
+            }
+            return SinaisViagem(j)
+        }
     }
 }

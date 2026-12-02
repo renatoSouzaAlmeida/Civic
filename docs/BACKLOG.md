@@ -481,3 +481,10 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - as leituras pesadas do motor (temperaturas, carga, acelerador) caem para a cada 8 voltas; rpm e velocidade continuam a cada volta;
   - andando, só os sinais já conferidos são lidos.
   - A tela mostra "leitura a cada X s" (média real da volta), para ajustar.
+- [x] **Revisão da volta de 01/12 (viagem 105, v1.1.89) e correções (02/12/2026):**
+  - **Achado e corrigido (viagem retomada perdia os tempos):** os tempos em cada marcha, freio, ar, lanterna, piloto etc. só contavam o **último trecho** (D 67 s + R 33 s + N 2 s = 102 s, igual ao último trecho, e não os ~590 s da viagem). Ao retomar, o acumulador lia os tempos (em segundos) com o nome errado (em ms) e os sobrescrevia. Agora converte de volta.
+  - **Duração:** a parada em P/N entre trechos (91 s e 24 s nessa volta) contava na duração. Agora é descontada (`pausaMs`); a viagem 105 teria ~588 s.
+  - **Tensão mínima 10,7 V:** era a partida (motor de arranque). Só conta depois de 20 s de motor ligado.
+  - **Aviso de viagem repetido (3 mensagens para 1 viagem):** viagem encerrada em N (pode ser só um semáforo) agora espera o P (ou 90 s) para enviar o aviso do Telegram, e não envia se o carro seguir. O fim em P continua imediato.
+  - **Endereço do fim em branco (viagem e vaga):** o geocodificador falhou uma vez; a viagem agora tenta 3 vezes (a cada 15 s). A vaga em P/N sai só com coordenadas (pela pressa da central apagar): ainda sem endereço na vaga rápida.
+  - **Pendente:** 2 avisos de "Carro estacionado" falsos vieram da **nuvem** (vigia): 23:28 UTC (carro andando, sem internet no trecho: GPS de 278 min atrás e posição da saída) e 00:38 UTC (GPS de 61 min). A vigia deveria ignorar posição com GPS antigo demais.

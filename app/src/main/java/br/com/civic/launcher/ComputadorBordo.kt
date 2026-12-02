@@ -51,10 +51,12 @@ data class Viagem(
     val marchaLentaMs: Long = 0,
     /** Sinais e dados do carro acumulados na viagem (setas, faróis, cinto, marcha, motor…): JSON de SinaisViagem. */
     val sinais: String = "",
+    /** Tempo parado em P/N entre os trechos de uma viagem retomada: não conta na duração. */
+    val pausaMs: Long = 0,
 ) {
     fun comEvento(em: Long, tipo: String, texto: String): Viagem =
         copy(eventos = (if (eventos.size >= 80) eventos.filterIndexed { i, _ -> i != 1 } else eventos) + EventoViagem(em, tipo, texto))
-    val duracaoMs: Long get() = fim - inicio
+    val duracaoMs: Long get() = (fim - inicio - pausaMs).coerceAtLeast(0)
     /** Média só do tempo em movimento (como o computador de bordo do carro). */
     val velMedia: Double get() = if (emMovimentoMs > 0) distanciaKm / (emMovimentoMs / 3_600_000.0) else 0.0
     val consumoMedio: Double? get() = if (consLitros > 0.05 && consKm > 0.5) consKm / consLitros else null
@@ -177,10 +179,12 @@ class ComputadorBordo private constructor(private val ctx: Context) {
             atual = cur.copy(fim = agora).comEvento(agora, "cambio", "Câmbio em ${d.marcha}: viagem encerrada")
             esperaSairDoP = true
             val n = historico.size
-            finalizar(rapido = true)
+            finalizar(rapido = true, adiarAviso = d.marcha == 'N')
             encerradaPorCambio = if (historico.size > n) historico.firstOrNull() else null
             encerradaEm = agora
         }
+        // O aviso da viagem adiado (fim em N) sai assim que a alavanca vai para P.
+        if (d.marcha == 'P' && avisoViagemPendente != null) enviarAvisoViagemAgora()
         // Vaga: em P na hora; em N depois de 5 s parado em N.
         if (!vagaAvisada && (d.marcha == 'P' || agora - paradoEmPNDesde >= 5_000)) {
             vagaAvisada = true
@@ -194,7 +198,9 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (historico.firstOrNull()?.inicio == ant.inicio) { historico.removeAt(0); gravarHistorico() }
         acum = SinaisViagem.de(ant.sinais.ifEmpty { null })
         ultimaAmostra = agora
-        return ant.copy(eventos = ant.eventos.filterNot { it.tipo == "estacionou" }).comEvento(agora, "retomou", "Seguiu viagem (a parada em P/N não era o fim)")
+        avisoViagemPendente = null; principal.removeCallbacks(enviarAvisoPendente) // era só uma parada: o aviso da viagem não sai
+        return ant.copy(pausaMs = ant.pausaMs + (agora - ant.fim).coerceAtLeast(0), eventos = ant.eventos.filterNot { it.tipo == "estacionou" })
+            .comEvento(agora, "retomou", "Seguiu viagem (a parada em P/N não era o fim)")
     }
 
     /** A segurança avisa frenagem/aceleração brusca; entra na nota da viagem em andamento. */
@@ -296,7 +302,16 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     }
 
     /** Encerra a viagem atual (automático após 5 min parado/desligado, ou pelo botão). */
-    fun finalizar(simulacao: Boolean = false, rapido: Boolean = false) {
+    private var avisoViagemPendente: String? = null
+    private val enviarAvisoPendente = Runnable { enviarAvisoViagemAgora() }
+    private fun enviarAvisoViagemAgora() {
+        principal.removeCallbacks(enviarAvisoPendente)
+        avisoViagemPendente?.let { Nuvem.obter(ctx).avisar("viagem", it) }
+        avisoViagemPendente = null
+    }
+
+    /** [adiarAviso]: viagem encerrada em N (pode ser só um semáforo): o aviso do Telegram espera o P ou 90 s, e some se o carro seguir. */
+    fun finalizar(simulacao: Boolean = false, rapido: Boolean = false, adiarAviso: Boolean = false) {
         val v0 = (atual ?: return).let { v -> acum?.let { v.copy(sinais = it.resultado().toString()) } ?: v.copy(sinais = SinaisViagem.de(v.sinais.ifEmpty { null }).resultado().toString()) }
         atual = null
         acum = null; ultimoSinal = 0L
@@ -307,7 +322,11 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         historico.add(0, v)
         while (historico.size > 30) historico.removeAt(historico.lastIndex)
         gravarHistorico()
-        if (!v.demonstracao) Nuvem.obter(ctx).avisar("viagem", "🏁 Viagem: ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: ""))
+        if (!v.demonstracao) {
+            val msg = "🏁 Viagem: ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: "")
+            if (adiarAviso) { enviarAvisoViagemAgora(); avisoViagemPendente = msg; principal.postDelayed(enviarAvisoPendente, 90_000) }
+            else { enviarAvisoViagemAgora(); Nuvem.obter(ctx).avisar("viagem", msg) }
+        }
         // Simulação (botão de demonstração do OBD): manda a mesma mensagem, marcada, para conferir o aviso no Telegram.
         else if (simulacao) Nuvem.obter(ctx).avisar("simulacao", "🧪 SIMULAÇÃO\n🏁 Viagem: ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: ""))
         if (!v.demonstracao || simulacao) enviarParaNuvem(v, rapido)
@@ -328,8 +347,17 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (rapido) enfileirar(montarLinha(v, null, null))
         Thread {
             val le = LocalEstacionamento.obter(ctx)
-            val eIni = if (v.latIni != null && v.lonIni != null) runCatching { le.endereco(v.latIni, v.lonIni) }.getOrNull() else null
-            val eFim = if (v.latFim != null && v.lonFim != null) runCatching { le.endereco(v.latFim, v.lonFim) }.getOrNull() else null
+            // O geocodificador falha às vezes (sem sinal ou limite de uso): tenta de novo até 3 vezes, 15 s depois da anterior.
+            fun achar(lat: Double?, lon: Double?): String? {
+                if (lat == null || lon == null) return null
+                repeat(3) { i ->
+                    runCatching { le.endereco(lat, lon) }.getOrNull()?.let { return it }
+                    if (i < 2) Thread.sleep(15_000)
+                }
+                return null
+            }
+            val eIni = achar(v.latIni, v.lonIni)
+            val eFim = achar(v.latFim, v.lonFim)
             if (rapido && eIni == null && eFim == null) return@Thread
             val o = montarLinha(v, eIni, eFim)
             principal.post { if (versaoEnviada[v.inicio] == v.fim) enfileirar(o) }
@@ -439,7 +467,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         .put("exm", v.excessoMaxKmh).put("exs", v.excessoMs)
         .put("fren", v.frenagens).put("acel", v.aceleracoes).put("exc", v.excessos).put("rpma", v.rpmAlto)
         .put("ck", v.consKm).put("cl", v.consLitros).put("obd", v.comObd)
-        .put("ml", v.marchaLentaMs).put("sn", v.sinais)
+        .put("ml", v.marchaLentaMs).put("sn", v.sinais).put("ps", v.pausaMs)
         .put("sr", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
         .put("ev", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("t", e.em).put("k", e.tipo).put("x", e.texto)) } })
         .apply { v.latIni?.let { put("lai", it) }; v.lonIni?.let { put("loi", it) }; v.latFim?.let { put("laf", it) }; v.lonFim?.let { put("lof", it) } }
@@ -453,6 +481,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         o.optJSONArray("sr")?.let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { p -> PontoViagem(p.getInt(0), p.getInt(1), p.getInt(2), p.getInt(3), p.getInt(4), p.getInt(5)) } } } ?: emptyList(),
         o.optLong("ml", 0L),
         o.optString("sn", ""),
+        o.optLong("ps", 0L),
     )
 
     companion object {
