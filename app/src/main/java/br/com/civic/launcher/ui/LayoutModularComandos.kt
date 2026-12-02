@@ -144,7 +144,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                     TileCompacto("ECON", d.econ, mapeado(SinalCan.Econ), conferido(SinalCan.Econ), "ligado", "desligado", false, Modifier.weight(2.1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.Eco, null, tint = c, modifier = m)
                     }
-                    TileCompacto("VSA", d.vsaOff, mapeado(SinalCan.VsaOff), conferido(SinalCan.VsaOff), "DESLIGADO", "ativo", true, Modifier.weight(2.1f).fillMaxHeight()) { c, m ->
+                    TileCompacto("Controle de tração (VSA)", d.vsaOff, mapeado(SinalCan.VsaOff), conferido(SinalCan.VsaOff), "DESLIGADO", "ativo", true, Modifier.weight(2.1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.Shield, null, tint = c, modifier = m)
                     }
                 }
