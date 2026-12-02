@@ -257,6 +257,7 @@ private fun TileCompacto(
 /** Símbolo do painel do Civic: carro de frente com as marcas de derrapagem e a palavra OFF. */
 @Composable
 private fun IconeVsaOff(cor: Color, modifier: Modifier) {
+    val vidro = Cores.Chip
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         androidx.compose.foundation.Canvas(Modifier.weight(1f).aspectRatio(1f)) {
             val w = size.width; val h = size.height
@@ -267,7 +268,7 @@ private fun IconeVsaOff(cor: Color, modifier: Modifier) {
                 lineTo(w * 0.78f, h * 0.62f); lineTo(w * 0.22f, h * 0.62f); close()
             }
             drawPath(carro, cor)
-            drawRect(Cores.Chip, androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.28f), androidx.compose.ui.geometry.Size(w * 0.32f, h * 0.12f))
+            drawRect(vidro, androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.28f), androidx.compose.ui.geometry.Size(w * 0.32f, h * 0.12f))
             // marcas de derrapagem em S
             for (x in listOf(0.34f, 0.66f)) {
                 val marca = androidx.compose.ui.graphics.Path().apply {
