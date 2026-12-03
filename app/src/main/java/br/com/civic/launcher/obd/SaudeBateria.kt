@@ -167,6 +167,12 @@ class SaudeBateria private constructor(private val ctx: Context) {
                 achados += if (anterior - recente >= 0.4f) AchadoEletrico("Partida: queda maior que antes", "A menor tensão no arranque caiu de ${f(anterior)} V para ${f(recente)} V. Bateria se desgastando ou conexões com resistência. Confiança: $conf.", 1)
                 else AchadoEletrico("Partida: estável", "A menor tensão no arranque está estável (${f(recente)} V contra ${f(anterior)} V antes).", 0)
             }
+            // Tendência da tensão em repouso: as 3 mais recentes contra as 3 anteriores.
+            if (p.size >= 6) {
+                val recente = p.take(3).map { it.repouso }.average().toFloat()
+                val anterior = p.drop(3).take(3).map { it.repouso }.average().toFloat()
+                if (anterior - recente >= 0.3f) achados += AchadoEletrico("Repouso: tensão caindo", "A tensão em repouso caiu de ${f(anterior)} V para ${f(recente)} V nas últimas partidas. Bateria perdendo capacidade ou algo consumindo com o carro desligado. Confiança: $conf.", 1)
+            }
             // Bateria descarregando entre os usos.
             val baixas = p.take(5).count { it.repouso < 12.2f }
             if (baixas >= 3) achados += AchadoEletrico("Bateria em repouso baixa", "Em $baixas das últimas ${minOf(5, p.size)} partidas a tensão em repouso ficou abaixo de 12,2 V. Pode ser uso só em trajetos curtos, bateria cansada ou consumo com o carro desligado (veja o teste de dreno em Diagnóstico). Confiança: $conf.", 1)

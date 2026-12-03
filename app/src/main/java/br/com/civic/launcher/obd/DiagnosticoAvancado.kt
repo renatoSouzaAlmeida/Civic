@@ -17,6 +17,8 @@ import kotlin.math.sqrt
 data class FreezeFrame(val codigo: String, val em: Long, val itens: List<Pair<String, String>>)
 /** Um aquecimento do motor a frio: segundos até 80 °C (null = não chegou em 25 min de motor ligado). */
 data class Aquecimento(val em: Long, val segundos: Int?, val tempInicial: Int)
+/** Temperatura de trabalho do motor numa ligada (média com o motor quente e máxima). */
+data class Operacao(val em: Long, val media: Int, val maxima: Int)
 data class ResultadoCatalisador(val em: Long, val razao: Double?, val oscilacoesAntes: Int, val oscilacoesDepois: Int, val parecer: String)
 data class ResultadoMarchaLenta(val em: Long, val media: Int, val desvio: Double, val faixa: Int, val irregular: Boolean)
 data class EventoDreno(val em: Long, val horasParado: Double, val tensaoPartida: Float, val taxaVh: Double?, val suspeito: Boolean)
@@ -37,6 +39,7 @@ class DiagnosticoAvancado private constructor(private val ctx: Context) {
 
     val freezeFrames = mutableStateListOf<FreezeFrame>()
     val aquecimentos = mutableStateListOf<Aquecimento>()
+    val operacoes = mutableStateListOf<Operacao>()
     val drenos = mutableStateListOf<EventoDreno>()
     var catalisador by mutableStateOf<ResultadoCatalisador?>(null)
         private set
@@ -70,6 +73,33 @@ class DiagnosticoAvancado private constructor(private val ctx: Context) {
 
     // ---------- termostato ----------
 
+    private var opSoma = 0L; private var opN = 0; private var opMax = 0; private var opPrimeiro = 0L; private var opUltimo = 0L
+
+    private fun fecharOperacao() {
+        if (opN > 0 && opUltimo - opPrimeiro >= 5 * 60_000L) {
+            operacoes.add(0, Operacao(opUltimo, (opSoma / opN).toInt(), opMax))
+            while (operacoes.size > 30) operacoes.removeAt(operacoes.lastIndex)
+            gravarLista("operacoes", operacoes) { JSONObject().put("e", it.em).put("m", it.media).put("x", it.maxima) }
+            avisarTendenciaTemperatura()
+        }
+        opSoma = 0; opN = 0; opMax = 0; opPrimeiro = 0; opUltimo = 0
+    }
+
+    /** Média das 3 ligadas mais recentes contra as até 10 anteriores (precisa de 8 ligadas). */
+    fun tendenciaTemperatura(): Pair<Int, Int>? {
+        if (operacoes.size < 8) return null
+        return operacoes.take(3).map { it.media }.average().toInt() to operacoes.drop(3).take(10).map { it.media }.average().toInt()
+    }
+
+    private fun avisarTendenciaTemperatura() {
+        val (recente, anterior) = tendenciaTemperatura() ?: return
+        if (recente - anterior < 4) return
+        val agora = System.currentTimeMillis()
+        if (agora - prefs.getLong("ultimo_aviso_temp", 0L) < 7 * 24 * 3_600_000L) return
+        prefs.edit().putLong("ultimo_aviso_temp", agora).apply()
+        Nuvem.obter(ctx).avisar("temperatura", "🌡️ A temperatura de trabalho do motor está subindo: média de $recente °C nas últimas 3 viagens contra $anterior °C antes. Confira o nível e o estado do líquido de arrefecimento, a ventoinha e o radiador. É um indício, não um diagnóstico.")
+    }
+
     private var inicioAq = 0L
     private var tempIni = 0
     private var marcado = true
@@ -78,6 +108,10 @@ class DiagnosticoAvancado private constructor(private val ctx: Context) {
     /** A cada leitura do OBD: se o motor ligou frio (até 45 °C), mede quanto tempo leva para chegar a 80 °C. */
     fun termostato(temp: Int?, rpm: Int?) {
         val agora = System.currentTimeMillis()
+        // Temperatura de trabalho: com o motor quente (75 °C ou mais), acumula; ao desligar, fecha a ligada se durou 5 min ou mais.
+        if ((rpm ?: 0) > 400) {
+            if (temp != null && temp >= 75) { if (opN == 0) opPrimeiro = agora; opSoma += temp; opN++; opMax = maxOf(opMax, temp); opUltimo = agora }
+        } else { fecharOperacao(); }
         if ((rpm ?: 0) <= 400) { inicioAq = 0L; marcado = true; sessao = false; return }
         temp ?: return
         if (!sessao) { sessao = true; if (temp <= 45) { inicioAq = agora; tempIni = temp; marcado = false } }
@@ -231,6 +265,7 @@ class DiagnosticoAvancado private constructor(private val ctx: Context) {
             freezeFrames += FreezeFrame(o.getString("c"), o.getLong("e"), (0 until it.length()).map { j -> it.getString(j).split("|").let { p -> p[0] to p[1] } })
         } }
         arr("aquecimentos").let { a -> for (i in 0 until a.length()) runCatching { val o = a.getJSONObject(i); aquecimentos += Aquecimento(o.getLong("e"), o.getInt("s").takeIf { s -> s >= 0 }, o.getInt("t")) } }
+        arr("operacoes").let { a -> for (i in 0 until a.length()) runCatching { val o = a.getJSONObject(i); operacoes += Operacao(o.getLong("e"), o.getInt("m"), o.getInt("x")) } }
         arr("drenos").let { a -> for (i in 0 until a.length()) runCatching { val o = a.getJSONObject(i); drenos += EventoDreno(o.getLong("e"), o.getDouble("h"), o.getDouble("v").toFloat(), if (o.isNull("t")) null else o.getDouble("t"), o.getBoolean("s")) } }
         runCatching { JSONObject(prefs.getString("catalisador", null) ?: return@runCatching).let { o -> catalisador = ResultadoCatalisador(o.getLong("e"), if (o.isNull("r")) null else o.getDouble("r"), o.getInt("a"), o.getInt("d"), o.getString("p")) } }
     }

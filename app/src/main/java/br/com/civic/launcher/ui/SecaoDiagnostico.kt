@@ -46,6 +46,17 @@ fun SecaoDiagnosticoAvancado(obd: ObdMonitor) {
         Text("Muito acima do normal ou nunca chegar a 80 °C indica termostato preso aberto.", color = Cores.TextoSuave, fontSize = 13.sp)
     }
 
+    Secao("Temperatura de trabalho do motor") {
+        val t = dg.tendenciaTemperatura()
+        if (dg.operacoes.isEmpty()) Text("Ainda sem medições: o app mede sozinho nas ligadas com 5 min ou mais de motor quente.", color = Cores.TextoSuave, fontSize = 14.sp)
+        else Text(
+            if (t == null) "Precisa de 8 ligadas para comparar (hoje: ${dg.operacoes.size})." else if (t.first - t.second >= 4) "Subindo: ${t.first} °C nas últimas 3 contra ${t.second} °C antes." else "Estável: ${t.first} °C nas últimas 3 contra ${t.second} °C antes.",
+            color = if (t != null && t.first - t.second >= 4) Cores.Amarelo else Cores.Texto, fontSize = 16.sp,
+        )
+        dg.operacoes.take(5).forEach { Text("${dg.quando(it.em)} · média ${it.media} °C · máxima ${it.maxima} °C", color = Cores.TextoSuave, fontSize = 13.sp) }
+        Text("Aumento aos poucos pode indicar líquido baixo, ventoinha ou radiador com problema.", color = Cores.TextoSuave, fontSize = 13.sp)
+    }
+
     Secao("Catalisador (sondas de oxigênio)") {
         BotaoPilula(if (dg.ocupado) "Testando…" else "Testar catalisador (45 s)", Icons.Filled.Refresh, Modifier.fillMaxWidth()) { if (!dg.ocupado) obd.pedirTeste("catalisador") }
         dg.catalisador?.let { c ->
