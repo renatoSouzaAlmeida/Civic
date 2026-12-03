@@ -28,7 +28,17 @@ async function telegram(metodo: string, corpo: unknown) {
   return await r.json();
 }
 
-const responder = (chat: number, texto: string) => telegram("sendMessage", { chat_id: chat, text: texto, disable_web_page_preview: true });
+/** Nome do veículo para abrir toda mensagem do Telegram: o editado na Casa Tech, senão o do app, senão o do cadastro do aparelho. */
+async function nomeVeiculo(tk: string): Promise<string> {
+  const c = (await consulta(`civic_configuracao?dispositivo=eq.${encodeURIComponent(tk)}&select=valores,valores_app`))[0];
+  const nome = String(c?.valores?.nome_carro ?? c?.valores_app?.nome_carro ?? "").trim();
+  if (nome) return nome;
+  const d = (await consulta(`civic_dispositivos?token=eq.${encodeURIComponent(tk)}&select=nome`))[0];
+  return String(d?.nome ?? "").trim() || "Veículo";
+}
+const comNome = async (tk: string, texto: string) => `🚗 ${await nomeVeiculo(tk)}\n${texto}`;
+// Com [tk], a mensagem abre com o nome do veículo (assim, com Civic e Fit no mesmo chat, dá para saber de quem é).
+const responder = async (chat: number, texto: string, tk?: string) => telegram("sendMessage", { chat_id: chat, text: tk ? await comNome(tk, texto) : texto, disable_web_page_preview: true });
 const fmtData = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const num = (v: unknown, casas = 1) => (v === null || v === undefined ? "—" : Number(v).toFixed(casas).replace(".", ","));
 function ha(iso: string): string {
@@ -74,7 +84,7 @@ async function resumoSemana(tk: string, nome: string): Promise<string> {
   const freq: Record<string, number> = {};
   for (const v of vagas) if (v.endereco) freq[v.endereco] = (freq[v.endereco] ?? 0) + 1;
   const topo = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 2);
-  return `📊 Resumo da semana — ${nome}\n` +
+  return `📊 Resumo da semana\n` +
     `🛣️ ${num(km, 0)} km em ${usos.length} uso(s) · ${Math.floor(seg / 3600)} h ${Math.round((seg % 3600) / 60)} min ao volante\n` +
     `⛽ Consumo médio ${cons.length ? num(cons.reduce((s, x) => s + x, 0) / cons.length) + " km/l" : "—"} · gasto na semana R$ ${num(gasto, 2)} (${semana.length} abastecimento(s))\n` +
     `🚨 Alertas: ${totalAlertas ? totalAlertas + " (" + Object.entries(conta).map(([k, v]) => `${k} ${v}`).join(", ") + ")" : "nenhum"}\n` +
@@ -83,7 +93,7 @@ async function resumoSemana(tk: string, nome: string): Promise<string> {
 }
 
 async function resumoSemanalTodos() {
-  for (const a of await aparelhosPorChat()) await responder(a.chat, await resumoSemana(a.tk, a.nome));
+  for (const a of await aparelhosPorChat()) await responder(a.chat, await resumoSemana(a.tk, a.nome), a.tk);
 }
 
 /** Avisa quando vai chover (próximas horas) onde o carro está parado. Um aviso por vaga. */
@@ -100,7 +110,7 @@ async function chuvaNaVaga() {
     for (let i = 0; i < Math.min(3, h.time.length); i++) {
       if ((h.precipitation_probability?.[i] ?? 0) >= 60 || (h.precipitation?.[i] ?? 0) >= 0.5) {
         const hora = String(h.time[i]).substring(11, 13);
-        await responder(a.chat, `🌧️ Deve chover onde seu carro está parado${v.endereco ? " (" + v.endereco + ")" : ""} por volta das ${hora}h (${h.precipitation_probability?.[i] ?? "?"}% de chance). Confira vidros e teto solar.`);
+        await responder(a.chat, `🌧️ Deve chover onde seu carro está parado${v.endereco ? " (" + v.endereco + ")" : ""} por volta das ${hora}h (${h.precipitation_probability?.[i] ?? "?"}% de chance). Confira vidros e teto solar.`, a.tk);
         await fetch(`${URL_BASE}/rest/v1/civic_avisos_chuva`, { method: "POST", headers: { ...db, Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ dispositivo: a.tk, vaga_data: v.data }) });
         break;
       }
@@ -138,7 +148,7 @@ Deno.serve(async (req) => {
       const alvo = await consulta(`civic_dispositivos?codigo_vinculo=eq.${achouCodigo[0]}&select=token`);
       if (alvo.length) {
         await fetch(`${URL_BASE}/rest/v1/civic_dispositivos?token=eq.${alvo[0].token}`, { method: "PATCH", headers: db, body: JSON.stringify({ telegram_chat_id: chat }) });
-        await responder(chat, "✅ Civic Renatin vinculado! Você vai receber aqui os avisos do carro.\n\n" + AJUDA);
+        await responder(chat, "✅ Civic Renatin vinculado! Você vai receber aqui os avisos do carro.\n\n" + AJUDA, alvo[0].token);
       } else await responder(chat, "Código não encontrado. Confira o código em Config. → Avisos no celular.");
       return new Response("ok");
     }
@@ -151,8 +161,9 @@ Deno.serve(async (req) => {
     const status = (await consulta(`civic_status?dispositivo=in.(${tokens})&select=*&order=atualizado_em.desc&limit=1`))[0];
     const tk: string = status?.dispositivo ?? aparelhos[0].token;
     const nome = aparelhos.find((a) => a.token === tk)?.nome ?? "Civic";
+    const resp = (t: string) => responder(chat, t, tk);
 
-    if (cmd === "/start" || cmd === "/ajuda" || cmd === "/help") { await responder(chat, AJUDA); return new Response("ok"); }
+    if (cmd === "/start" || cmd === "/ajuda" || cmd === "/help") { await resp(AJUDA); return new Response("ok"); }
 
     if (cmd === "/onde") {
       // Compara a posição mais recente do carro (GPS ou rede, enviada pelo status) com a última vaga e mostra a mais nova.
@@ -161,12 +172,12 @@ Deno.serve(async (req) => {
       const usarAtual = posAtual && (!v || new Date(posAtual.em).getTime() >= new Date(v.data).getTime());
       if (usarAtual && posAtual) {
         const fonte = status.posicao_fonte === "rede" ? "pela rede (aproximada)" : "por GPS";
-        await responder(chat, `📍 ${status.motor_ligado ? "O carro está ligado (" + num(status.vel, 0) + " km/h)" : "Última posição do carro"}, ${fonte}, ${ha(posAtual.em)}.\n🗺️ https://maps.google.com/?q=${posAtual.lat},${posAtual.lon}` +
+        await resp(`📍 ${status.motor_ligado ? "O carro está ligado (" + num(status.vel, 0) + " km/h)" : "Última posição do carro"}, ${fonte}, ${ha(posAtual.em)}.\n🗺️ https://maps.google.com/?q=${posAtual.lat},${posAtual.lon}` +
           (v ? `\n🅿️ Última vaga registrada: ${fmtData(v.data)} (${ha(v.data)})${v.endereco ? " · " + v.endereco : ""}` : ""));
         await telegram("sendLocation", { chat_id: chat, latitude: posAtual.lat, longitude: posAtual.lon });
-      } else if (!v) await responder(chat, "Ainda não há posição nem vaga registrada.");
+      } else if (!v) await resp("Ainda não há posição nem vaga registrada.");
       else {
-        await responder(chat, `🅿️ Parado desde ${fmtData(v.data)} (${ha(v.data)})${v.endereco ? "\n" + v.endereco : ""}${v.idade_gps_s > 600 ? "\n⚠️ A posição pode estar defasada (GPS de " + Math.round(v.idade_gps_s / 60) + " min antes)." : ""}\n🗺️ https://maps.google.com/?q=${v.lat},${v.lon}`);
+        await resp(`🅿️ Parado desde ${fmtData(v.data)} (${ha(v.data)})${v.endereco ? "\n" + v.endereco : ""}${v.idade_gps_s > 600 ? "\n⚠️ A posição pode estar defasada (GPS de " + Math.round(v.idade_gps_s / 60) + " min antes)." : ""}\n🗺️ https://maps.google.com/?q=${v.lat},${v.lon}`);
         await telegram("sendLocation", { chat_id: chat, latitude: v.lat, longitude: v.lon });
       }
     } else if (cmd === "/status") {
@@ -174,8 +185,8 @@ Deno.serve(async (req) => {
       const m = await consulta(`civic_manutencao?dispositivo=eq.${tk}&situacao=in.(Vencido,Proximo)&select=situacao`);
       const online = status && Date.now() - new Date(status.atualizado_em).getTime() < (status.heartbeat_s ?? 60) * 2500;
       const dtc = e?.dtc?.length ? e.dtc.join(", ") : "nenhuma";
-      await responder(chat,
-        `🚗 ${nome}\n${online ? "🟢 Online" : "⚪ Offline"}${status ? " · " + ha(status.atualizado_em) : ""}\n` +
+      await resp(
+        `${online ? "🟢 Online" : "⚪ Offline"}${status ? " · " + ha(status.atualizado_em) : ""}\n` +
         `Motor: ${status?.motor_ligado ? "ligado, " + num(status.vel, 0) + " km/h" : "desligado"}\n` +
         `Bateria: ${num(status?.tensao ?? e?.tensao)} V${e?.bateria_avaliacao ? " · " + e.bateria_avaliacao : ""}\n` +
         `Combustível: ${e?.nivel_combustivel != null ? e.nivel_combustivel + "%" : "—"}\n` +
@@ -184,20 +195,20 @@ Deno.serve(async (req) => {
         (e ? `\nÚltimo uso: ${fmtData(e.registrado_em)}` : ""));
     } else if (cmd === "/bateria") {
       const e = (await consulta(`civic_estados?dispositivo=eq.${tk}&order=registrado_em.desc&limit=1&select=*`))[0];
-      await responder(chat,
+      await resp(
         `🔋 Bateria agora: ${num(status?.tensao ?? e?.tensao)} V\n` +
         (e?.bateria_avaliacao ? `Última partida: ${num(e.bateria_repouso)} V em repouso, mínima ${num(e.bateria_minima)} V · ${e.bateria_avaliacao}\n` : "Sem partida registrada ainda.\n") +
         (e?.dreno_v_h != null ? `Queda parado: ${num(Number(e.dreno_v_h) * 1000, 0)} mV/h${Number(e.dreno_v_h) >= 0.02 ? " ⚠️ acima do normal" : ""}` : ""));
     } else if (cmd === "/consumo") {
       const a = await consulta(`civic_abastecimentos_analise?dispositivo=eq.${tk}&order=km.desc&limit=8&select=*`);
-      if (!a.length) await responder(chat, "Ainda não há abastecimentos registrados.");
+      if (!a.length) await resp("Ainda não há abastecimentos registrados.");
       else {
         const cons = a.map((x) => Number(x.consumo_km_l)).filter((x) => x > 0);
         const custos = a.map((x) => Number(x.custo_por_km)).filter((x) => x > 0);
         const mes = new Date().getMonth();
         const gasto = a.filter((x) => new Date(x.data).getMonth() === mes && x.total_pago != null).reduce((s, x) => s + Number(x.total_pago), 0);
         const media = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
-        await responder(chat,
+        await resp(
           `⛽ Consumo médio: ${num(media(cons))} km/l${cons.length ? ` (último: ${num(cons[0])})` : ""}\n` +
           `Custo por km: ${custos.length ? "R$ " + num(media(custos), 2) : "—"}\n` +
           `Gasto no mês: R$ ${num(gasto, 2)}\n` +
@@ -205,12 +216,12 @@ Deno.serve(async (req) => {
           `Abastecimentos registrados: ${a.length}${a.length === 8 ? "+" : ""}`);
       }
     } else if (cmd === "/resumo") {
-      await responder(chat, await resumoSemana(tk, nome));
+      await resp(await resumoSemana(tk, nome));
     } else if (cmd === "/manutencao") {
       const m = await consulta(`civic_manutencao?dispositivo=eq.${tk}&situacao=in.(Vencido,Proximo)&select=nome,situacao,ultimo_km,ultima_data&order=situacao`);
-      await responder(chat, m.length ? "🛠️ Manutenção:\n" + m.map((x) => `${x.situacao === "Vencido" ? "🔴" : "🟡"} ${x.nome}${x.ultima_data ? " (última em " + fmtData(x.ultima_data).slice(0, 5) + ")" : ""}`).join("\n") : "🛠️ Nada vencido nem próximo. Tudo em dia.");
+      await resp(m.length ? "🛠️ Manutenção:\n" + m.map((x) => `${x.situacao === "Vencido" ? "🔴" : "🟡"} ${x.nome}${x.ultima_data ? " (última em " + fmtData(x.ultima_data).slice(0, 5) + ")" : ""}`).join("\n") : "🛠️ Nada vencido nem próximo. Tudo em dia.");
     } else {
-      await responder(chat, "Não entendi. " + AJUDA);
+      await resp("Não entendi. " + AJUDA);
     }
   } catch (_) {
     await responder(chat, "Não consegui consultar agora. Tente de novo em instantes.");

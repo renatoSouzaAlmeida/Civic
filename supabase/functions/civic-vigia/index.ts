@@ -18,6 +18,16 @@ async function consulta(caminho: string): Promise<any[]> {
   return Array.isArray(j) ? j : [];
 }
 
+/** Nome do veículo para abrir toda mensagem do Telegram: o editado na Casa Tech, senão o do app, senão o do cadastro do aparelho. */
+async function nomeVeiculo(tk: string): Promise<string> {
+  const c = (await consulta(`civic_configuracao?dispositivo=eq.${encodeURIComponent(tk)}&select=valores,valores_app`))[0];
+  const nome = String(c?.valores?.nome_carro ?? c?.valores_app?.nome_carro ?? "").trim();
+  if (nome) return nome;
+  const d = (await consulta(`civic_dispositivos?token=eq.${encodeURIComponent(tk)}&select=nome`))[0];
+  return String(d?.nome ?? "").trim() || "Veículo";
+}
+const comNome = async (tk: string, texto: string) => `🚗 ${await nomeVeiculo(tk)}\n${texto}`;
+
 async function telegram(metodo: string, corpo: unknown) {
   const r = await fetch(`https://api.telegram.org/bot${BOT}/${metodo}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
   return await r.json().catch(() => null);
@@ -59,7 +69,7 @@ async function vigiar(): Promise<number> {
     const ja = await consulta(`civic_estacionamentos?dispositivo=eq.${tk}&data=gte.${desde}&select=lat,lon`);
     if (ja.some((v) => distancia(Number(v.lat), Number(v.lon), lat, lon) < 150)) { await marcar(d.token); continue; }
     const endereco = st.endereco && distancia(Number(st.lat), Number(st.lon), lat, lon) < 120 ? String(st.endereco) : null;
-    const texto = `🅿️ Carro estacionado (a multimídia desligou por volta das ${hora(quando)})\n📍 ${lat.toFixed(5)}, ${lon.toFixed(5)}` +
+    const texto = `🚗 ${await nomeVeiculo(d.token)}\n🅿️ Carro estacionado (a multimídia desligou por volta das ${hora(quando)})\n📍 ${lat.toFixed(5)}, ${lon.toFixed(5)}` +
       (endereco ? `\n🏠 ${endereco}` : "") + `\n🗺️ https://maps.google.com/?q=${lat.toFixed(6)},${lon.toFixed(6)}` +
       `\nℹ️ Aviso da nuvem: o carro parou de dar sinal parado neste ponto.`;
     const r = await telegram("sendMessage", { chat_id: d.telegram_chat_id, text: texto, disable_web_page_preview: true });

@@ -23,6 +23,24 @@ function resposta(corpo: unknown, status = 200) {
   return new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
 }
 
+
+// deno-lint-ignore no-explicit-any
+async function consulta(caminho: string): Promise<any[]> {
+  const r = await fetch(`${URL_BASE}/rest/v1/${caminho}`, { headers: cabecalhosDb });
+  const j = await r.json().catch(() => null);
+  return Array.isArray(j) ? j : [];
+}
+
+/** Nome do veículo para abrir toda mensagem do Telegram: o editado na Casa Tech, senão o do app, senão o do cadastro do aparelho. */
+async function nomeVeiculo(tk: string): Promise<string> {
+  const c = (await consulta(`civic_configuracao?dispositivo=eq.${encodeURIComponent(tk)}&select=valores,valores_app`))[0];
+  const nome = String(c?.valores?.nome_carro ?? c?.valores_app?.nome_carro ?? "").trim();
+  if (nome) return nome;
+  const d = (await consulta(`civic_dispositivos?token=eq.${encodeURIComponent(tk)}&select=nome`))[0];
+  return String(d?.nome ?? "").trim() || "Veículo";
+}
+const comNome = async (tk: string, texto: string) => `🚗 ${await nomeVeiculo(tk)}\n${texto}`;
+
 async function dispositivo(token: string) {
   const r = await fetch(`${URL_BASE}/rest/v1/civic_dispositivos?token=eq.${encodeURIComponent(token)}&select=*`, { headers: cabecalhosDb });
   const lista = await r.json();
@@ -195,7 +213,7 @@ Deno.serve(async (req) => {
     await fetch(`${URL_BASE}/rest/v1/civic_dispositivos?token=eq.${encodeURIComponent(token)}`, {
       method: "PATCH", headers: cabecalhosDb, body: JSON.stringify({ telegram_chat_id: chat }),
     });
-    await telegram("sendMessage", { chat_id: chat, text: "✅ Civic Renatin vinculado! Você vai receber aqui os avisos do carro." });
+    await telegram("sendMessage", { chat_id: chat, text: await comNome(token, "✅ Civic Renatin vinculado! Você vai receber aqui os avisos do carro.") });
     return resposta({ vinculado: true });
   }
 
@@ -205,7 +223,8 @@ Deno.serve(async (req) => {
     if (!mensagem) return resposta({ erro: "mensagem vazia" }, 400);
     const repetido = await eventoJaRegistrado(token, idDoEvento(corpo));
     if (repetido) return resposta({ enviado: !!repetido.enviado, vinculado: !!disp.telegram_chat_id, duplicado: true });
-    const { texto: msgFinal } = await comEndereco(mensagem);
+    const { texto: msgFinalSemNome } = await comEndereco(mensagem);
+    const msgFinal = await comNome(token, msgFinalSemNome);
     let enviado = false;
     if (disp.telegram_chat_id) {
       const r = await telegram("sendMessage", { chat_id: disp.telegram_chat_id, text: msgFinal });
@@ -228,7 +247,8 @@ Deno.serve(async (req) => {
     if (tipo === "estacionamento" && String(corpo.origem) === "auto" && await vagaJaAvisadaPelaNuvem(token, lat, lon, Number(corpo.data))) {
       return resposta({ enviado: true, vinculado: !!disp.telegram_chat_id, historico: true, duplicado: true, avisado_pela_nuvem: true });
     }
-    const { texto: msgFinal, endereco: enderecoNuvem } = await comEndereco(mensagem);
+    const { texto: msgFinalSemNome, endereco: enderecoNuvem } = await comEndereco(mensagem);
+    const msgFinal = await comNome(token, msgFinalSemNome);
     let enviado = false;
     if (disp.telegram_chat_id) {
       const r = await telegram("sendMessage", { chat_id: disp.telegram_chat_id, text: msgFinal, disable_web_page_preview: true });

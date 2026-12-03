@@ -14,6 +14,17 @@ async function consulta(caminho: string): Promise<any[]> {
   return Array.isArray(j) ? j : [];
 }
 
+/** Nome do veículo para abrir toda mensagem do Telegram: o editado na Casa Tech, senão o do app, senão o do cadastro do aparelho. */
+async function nomeVeiculo(tk: string): Promise<string> {
+  const c = (await consulta(`civic_configuracao?dispositivo=eq.${encodeURIComponent(tk)}&select=valores,valores_app`))[0];
+  const nome = String(c?.valores?.nome_carro ?? c?.valores_app?.nome_carro ?? "").trim();
+  if (nome) return nome;
+  const d = (await consulta(`civic_dispositivos?token=eq.${encodeURIComponent(tk)}&select=nome`))[0];
+  return String(d?.nome ?? "").trim() || "Veículo";
+}
+const comNome = async (tk: string, texto: string) => `🚗 ${await nomeVeiculo(tk)}\n${texto}`;
+
+
 const brl = (v: number) => "R$ " + Number(v).toFixed(2).replace(".", ",");
 const dm = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
 
@@ -37,7 +48,7 @@ Deno.serve(async (req) => {
     const chat = disp?.telegram_chat_id ?? fallback;
     if (!chat) continue;
     const quando = dias < 0 ? `venceu há ${-dias} dia(s)` : dias === 0 ? "vence HOJE" : `vence em ${dias} dia(s) (${dm(l.vencimento)})`;
-    const texto = `📅 ${l.titulo}: ${quando}.` + (l.valor ? ` Valor: ${brl(l.valor)}.` : "") + (l.observacao ? `\n${l.observacao}` : "") + "\nMarque como feito na Casa Tech.";
+    const texto = `🚗 ${await nomeVeiculo(l.dispositivo)}\n📅 ${l.titulo}: ${quando}.` + (l.valor ? ` Valor: ${brl(l.valor)}.` : "") + (l.observacao ? `\n${l.observacao}` : "") + "\nMarque como feito na Casa Tech.";
     const r = await fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: texto }) }).then((x) => x.json()).catch(() => null);
     if (r?.ok) {
       enviados++;
