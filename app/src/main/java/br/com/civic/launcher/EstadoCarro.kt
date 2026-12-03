@@ -103,6 +103,27 @@ class EstadoCarro private constructor(private val ctx: Context) {
             }))
         }
         runCatching { Tpms.obter(ctx).resumoJson() }.getOrNull()?.let { o.put("pneus", it) }
+        // Itens B2, B3 e B1 da Casa Tech: mapa de saúde, qualidade dos dados do OBD e análise de carga elétrica (antes só no aparelho).
+        runCatching {
+            val obd = br.com.civic.launcher.obd.ObdMonitor.obter(ctx)
+            val agoraMs = System.currentTimeMillis()
+            o.put("saude", JSONArray(br.com.civic.launcher.obd.MapaSaude.montar(ctx, obd, agoraMs).map { m ->
+                JSONObject().put("nome", m.nome).put("nivel", m.nivel.name).put("observado", m.observado).put("fonte", m.fonte).put("confianca", m.confianca)
+                    .put("idade", m.idade ?: JSONObject.NULL)
+            }))
+            o.put("qualidade", JSONObject()
+                .put("leituras", JSONArray(obd.leituras(agoraMs).map { l ->
+                    JSONObject().put("campo", l.campo).put("valor", l.valor ?: JSONObject.NULL).put("unidade", l.unidade).put("fonte", l.fonte.rotulo)
+                        .put("estado", l.estado.name).put("idade_s", if (l.em == 0L) JSONObject.NULL else (agoraMs - l.em) / 1000).put("descartadas", l.descartadas)
+                }))
+                .put("descartadas", JSONObject().also { m -> obd.descartadas.forEach { (k, v) -> m.put(k, v) } }))
+        }
+        runCatching {
+            val partidas = SaudeBateria.obter(ctx).partidas.filter { !it.demonstracao }
+            o.put("eletrica", JSONObject().put("partidas", partidas.size).put("achados", JSONArray(SaudeBateria.analise(partidas).map {
+                JSONObject().put("titulo", it.titulo).put("texto", it.texto).put("nivel", it.nivel)
+            })))
+        }
         ComputadorBordo.obter(ctx).let { cb ->
             (cb.atual ?: cb.historico.lastOrNull())?.let { v ->
                 o.put("viagem_km", v.distanciaKm).put("viagem_duracao_s", v.duracaoMs / 1000).put("viagem_vel_media", v.velMedia)
@@ -140,9 +161,23 @@ class EstadoCarro private constructor(private val ctx: Context) {
         Nuvem.obter(ctx).enviarEstado(resumo) { ok ->
             enviando = false
             if (ok) {
+                enviarPartidas()
                 val atual = prefs.getString("resumo", null)?.let { runCatching { JSONObject(it).optString("registrado_em") }.getOrNull() }
                 if (atual == chave) prefs.edit().putBoolean("pendente", false).apply()
             }
+        }
+    }
+
+    /** Item B1: cada partida real (repouso, mínima no arranque, carga do alternador) vai para civic_partidas; reenviar só atualiza a mesma linha. */
+    private fun enviarPartidas() {
+        runCatching {
+            val token = Nuvem.obter(ctx).token
+            val arr = JSONArray()
+            SaudeBateria.obter(ctx).partidas.filter { !it.demonstracao }.take(30).forEach { p ->
+                arr.put(JSONObject().put("dispositivo", token).put("partida_em", iso(p.data)).put("repouso", p.repouso.toDouble()).put("minima", p.minima.toDouble())
+                    .put("carga", p.carga?.toDouble() ?: JSONObject.NULL).put("avaliacao", p.avaliacao.name))
+            }
+            if (arr.length() > 0) Nuvem.obter(ctx).enviarJson("/rest/v1/civic_partidas?on_conflict=dispositivo,partida_em", arr.toString(), "resolution=merge-duplicates") { }
         }
     }
 

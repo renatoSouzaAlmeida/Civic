@@ -229,6 +229,12 @@ class Telemetria private constructor(private val ctx: Context) {
                 .put("nome_carro", Configuracoes.obter(ctx).let { c -> listOf(c.nomeCarro, c.modeloEAno).filter { it.isNotBlank() }.joinToString(" · ") })
             posicao?.let { s.put("lat", it.latitude).put("lon", it.longitude).put("vel", Math.round(velocidade * 10) / 10.0) }
             tensao?.let { s.put("tensao", it.toDouble()) }
+            // Item B4: estado da sincronização (fila pendente, falhas seguidas e último envio) para a Casa Tech.
+            runCatching {
+                val fila = JSONObject().also { f -> Sincronizacao.fila(ctx).forEach { (k, v) -> f.put(k, v) } }
+                s.put("sincronizacao", JSONObject().put("fila", fila).put("falhas", Sincronizacao.falhasSeguidas)
+                    .put("ultimo_ok_s", if (Sincronizacao.ultimoOk > 0) (agora - Sincronizacao.ultimoOk) / 1000 else JSONObject.NULL))
+            }
             s.put("endereco", if (velocidade < 3f) enderecoParado ?: JSONObject.NULL else JSONObject.NULL)
             nuvem.enviarJson("/rest/v1/civic_status?on_conflict=dispositivo", JSONArray().put(s).toString(), "resolution=merge-duplicates") { fim() }
         }
@@ -244,6 +250,9 @@ class Telemetria private constructor(private val ctx: Context) {
         val agora = System.currentTimeMillis()
         pontos = semAntigos(pontos, agora - Sincronizacao.RETENCAO_PONTOS_MS)
         eventos = semAntigos(eventos, agora - Sincronizacao.RETENCAO_EVENTOS_MS)
+        // Limite em bytes (além da contagem): sem internet por muito tempo, a fila não passa de ~150 KB de pontos e ~60 KB de eventos.
+        while (pontos.length() > 1 && pontos.toString().length > 150_000) pontos = retirar(pontos, 1)
+        while (eventos.length() > 1 && eventos.toString().length > 60_000) eventos = retirar(eventos, 1)
     }
 
     /** As listas estão em ordem de hora: tira do começo o que é mais velho que o corte. */

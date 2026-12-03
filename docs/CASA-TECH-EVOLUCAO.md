@@ -12,12 +12,12 @@ Documento para colar no chat da Casa Tech **junto com** `CASA-TECH-PEDIDO-UNICO.
 | 5 | **Caixa-preta** (tarefa 10) | `civic_caixa_preta_resumo`, `civic_caixa_preta` | Gráfico de velocidade e rpm antes e depois, mapa, origem e qualidade de cada sinal, anotação; aviso de que é diário técnico, não EDR |
 | 6 | **Mapa ao vivo, pneus e visão geral** (tarefas 2, 7 e 8) | `civic_status_atual`, `civic_posicoes`, `civic_estados` | Como no pedido único |
 
-## B. O launcher já calcula, **mas ainda não envia** (precisa de entrega do launcher antes da tela)
+## B. ✅ Enviado pelo launcher e já no banco desde 03/12/2026 (falta só a tela; campos em `DASHBOARD-CASA-TECH.md`)
 Estes itens existem só no aparelho. Quando você quiser a tela, peço o envio (migration + app) em uma entrega:
-1. **Análise de carga elétrica** (alternador, queda de tensão na partida, bateria em repouso): hoje só local. Proposta: tabela `civic_partidas` (data, repouso, mínima, carga do alternador) + achados.
-2. **Mapa de saúde do veículo** (injeção, arrefecimento, mistura, bateria, câmbio, marcha lenta, pneus, cada um com estado, fonte e confiança): hoje só local. Proposta: guardar o resumo em `civic_estados.saude` (jsonb).
-3. **Qualidade dos dados** (fonte, idade e estado Atual/Atrasada/Indisponível de cada leitura do OBD, e quantas leituras impossíveis foram descartadas): hoje só local.
-4. **Estado da sincronização** (fila pendente, falhas, último envio): hoje só local. Proposta: campos em `civic_status`.
+1. **Análise de carga elétrica** (alternador, queda de tensão na partida, bateria em repouso): feito: tabela `civic_partidas` + `civic_estados.eletrica`; era: (data, repouso, mínima, carga do alternador) + achados.
+2. **Mapa de saúde do veículo** (injeção, arrefecimento, mistura, bateria, câmbio, marcha lenta, pneus, cada um com estado, fonte e confiança): feito em `civic_estados.saude` (jsonb).
+3. **Qualidade dos dados** (fonte, idade e estado Atual/Atrasada/Indisponível de cada leitura do OBD, e quantas leituras impossíveis foram descartadas): feito em `civic_estados.qualidade`.
+4. **Estado da sincronização** (fila pendente, falhas, último envio): feito em `civic_status.sincronizacao`.
 
 ## C. Painel resumido dentro do launcher (já criado por vocês) — o que o launcher entrega
 O launcher agora abre `https://casa-tech-renatin.vercel.app/veiculo/launcher` numa WebView (Veículo > aba **Painel**), com a ponte `CivicLauncher.acesso()` conforme `LAUNCHER-PAINEL.md`. Pedidos para a página:
