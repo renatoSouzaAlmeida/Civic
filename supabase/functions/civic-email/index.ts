@@ -1,4 +1,4 @@
-// Civic Renatin — resumo semanal por e-mail (Resend). Chamada pelo pg_cron aos domingos (cabeçalho x-civic-cron).
+// Civic Renatin — resumo semanal por e-mail (Resend), um único e-mail com todos os aparelhos. Chamada pelo pg_cron aos domingos (cabeçalho x-civic-cron).
 //   { acao: "semanal", dias?: 7, testar?: true }  -> monta e envia o resumo (testar = só para o EMAIL_DESTINO, ignora se não houve viagem)
 // Segredos da função: RESEND_API_KEY (chave do Resend), EMAIL_DESTINO (e-mail que recebe) e, opcional, EMAIL_REMETENTE
 // (padrão: "Civic Renatin <onboarding@resend.dev>", o remetente de teste do Resend, que só entrega no e-mail dono da conta).
@@ -49,6 +49,32 @@ async function nomeVeiculo(tk: string): Promise<string> {
   return String(d?.nome ?? "").trim() || "Veículo";
 }
 
+// Viagens sem endereço gravado: busca bairro/cidade pelas coordenadas (BigDataCloud, sem chave) e grava de volta na viagem.
+async function enderecoCurto(lat: unknown, lon: unknown): Promise<string | null> {
+  const la = Number(lat), lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo) || (la === 0 && lo === 0)) return null;
+  try {
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=pt`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const bairro = String(j?.locality ?? "").trim(), cidade = String(j?.city ?? "").trim();
+    const t = [bairro, cidade && cidade !== bairro ? cidade : "", j?.principalSubdivisionCode ? String(j.principalSubdivisionCode).split("-").pop() : ""].filter(Boolean).join(", ");
+    return t || null;
+  } catch { return null; }
+}
+async function completarEnderecos(viagens: Linha[]) {
+  const cache = new Map<string, Promise<string | null>>();
+  const busca = (la: unknown, lo: unknown) => { const k = `${Number(la).toFixed(3)},${Number(lo).toFixed(3)}`; if (!cache.has(k)) cache.set(k, enderecoCurto(la, lo)); return cache.get(k)!; };
+  await Promise.all(viagens.map(async (v) => {
+    const mudou: Linha = {};
+    if (!v.endereco_ini) { const e = await busca(v.lat_ini, v.lon_ini); if (e) { v.endereco_ini = e; mudou.endereco_ini = e; } }
+    if (!v.endereco_fim) { const e = await busca(v.lat_fim, v.lon_fim); if (e) { v.endereco_fim = e; mudou.endereco_fim = e; } }
+    if (Object.keys(mudou).length && v.dispositivo && v.inicio) {
+      await fetch(`${URL_BASE}/rest/v1/civic_viagens?dispositivo=eq.${encodeURIComponent(v.dispositivo)}&inicio=eq.${encodeURIComponent(v.inicio)}`, { method: "PATCH", headers: db, body: JSON.stringify(mudou) }).catch(() => {});
+    }
+  }));
+}
+
 // ---------- template (HTML de e-mail; segue o modelo "Seu carro em movimento") ----------
 const CSS = `
     html,body{margin:0!important;padding:0!important;width:100%!important;background:#f3f5f7}
@@ -61,9 +87,6 @@ const CSS = `
     .hero-pad{padding:34px 38px 32px}
     .body-pad{padding:28px 38px 34px;background:#fff}
     .eyebrow{font-size:11px;line-height:16px;text-transform:uppercase;letter-spacing:1.7px;font-weight:700}
-    .journey{border-left:2px solid #d9e5e6;padding:0 0 20px 18px;position:relative}
-    .journey:last-child{padding-bottom:0}
-    .journey:before{content:'';position:absolute;left:-7px;top:2px;width:11px;height:11px;border-radius:50%;background:#67a7ff;border:3px solid #fff;box-shadow:0 0 0 2px #67a7ff}
     .mini-card{background:#f7f8f8;border:1px solid #e8ebeb;border-radius:16px}
     .tag{display:inline-block;border-radius:99px;font-size:10px;line-height:14px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
     .bar-bg{height:6px;border-radius:99px;background:#e9edee}
@@ -102,20 +125,21 @@ interface Dados {
   conta: Record<string, number>; totalAlertas: number; criticos: number; manut: Linha[]; topo: [string, number][];
 }
 
-async function coletar(tk: string, desdeMs: number, fimMs: number, dias: number): Promise<Dados> {
+async function coletar(tks: string[], desdeMs: number, fimMs: number, dias: number): Promise<Dados> {
   const desde = new Date(desdeMs).toISOString();
   const antes = new Date(desdeMs - dias * 86400000).toISOString();
-  const base = `dispositivo=eq.${tk}&simulado=eq.false&removida=not.is.true`;
+  const lista = `in.(${tks.map(encodeURIComponent).join(",")})`;
+  const base = `dispositivo=${lista}&simulado=eq.false&removida=not.is.true`;
   const [nome, viagens, anteriores, abast, eventos, manut, estados, vagas, st] = await Promise.all([
-    nomeVeiculo(tk),
-    consulta(`civic_viagens?${base}&inicio=gte.${desde}&order=inicio.asc&select=inicio,fim,distancia_km,duracao_s,em_movimento_s,vel_media,vel_max,rpm_max,frenagens,aceleracoes,excessos,nota,consumo_km_l,endereco_ini,endereco_fim,marcha_lenta_s`),
+    nomeVeiculo(tks[0]),
+    consulta(`civic_viagens?${base}&inicio=gte.${desde}&order=inicio.asc&select=dispositivo,inicio,fim,lat_ini,lon_ini,lat_fim,lon_fim,distancia_km,duracao_s,em_movimento_s,vel_media,vel_max,rpm_max,frenagens,aceleracoes,excessos,nota,consumo_km_l,endereco_ini,endereco_fim,marcha_lenta_s`),
     consulta(`civic_viagens?${base}&inicio=gte.${antes}&inicio=lt.${desde}&select=distancia_km`),
-    consulta(`civic_abastecimentos_analise?dispositivo=eq.${tk}&data=gte.${desde}&order=data.asc&select=*`),
-    consulta(`civic_eventos?dispositivo=eq.${tk}&criado_em=gte.${desde}&select=tipo,tipo_padrao,confianca`),
-    consulta(`civic_manutencao?dispositivo=eq.${tk}&situacao=in.(Vencido,Proximo)&select=nome,situacao`),
-    consulta(`civic_estados?dispositivo=eq.${tk}&registrado_em=gte.${desde}&order=registrado_em.asc&select=tensao,temp_motor,nivel_combustivel`),
-    consulta(`civic_estacionamentos?dispositivo=eq.${tk}&data=gte.${desde}&select=endereco`),
-    consulta(`civic_status_atual?dispositivo=eq.${tk}&select=online`),
+    consulta(`civic_abastecimentos_analise?dispositivo=${lista}&data=gte.${desde}&order=data.asc&select=*`),
+    consulta(`civic_eventos?dispositivo=${lista}&criado_em=gte.${desde}&select=tipo,tipo_padrao,confianca`),
+    consulta(`civic_manutencao?dispositivo=${lista}&situacao=in.(Vencido,Proximo)&select=nome,situacao`),
+    consulta(`civic_estados?dispositivo=${lista}&registrado_em=gte.${desde}&order=registrado_em.asc&select=tensao,temp_motor,nivel_combustivel`),
+    consulta(`civic_estacionamentos?dispositivo=${lista}&data=gte.${desde}&select=endereco`),
+    consulta(`civic_status_atual?dispositivo=${lista}&select=online`),
   ]);
   const soma = (l: Linha[], k: string) => l.reduce((s, x) => s + Number(x[k] ?? 0), 0);
   const km = soma(viagens, "distancia_km"), rodando = soma(viagens, "em_movimento_s");
@@ -137,7 +161,7 @@ async function coletar(tk: string, desdeMs: number, fimMs: number, dias: number)
   const freq: Record<string, number> = {};
   for (const v of vagas) if (v.endereco) freq[curto(v.endereco)] = (freq[curto(v.endereco)] ?? 0) + 1;
   return {
-    nome, online: st[0] ? !!st[0].online : null, desdeMs, fimMs, viagens, km, kmAnt: soma(anteriores, "distancia_km"), seg: soma(viagens, "duracao_s"),
+    nome, online: st.length ? st.some((s) => s.online) : null, desdeMs, fimMs, viagens, km, kmAnt: soma(anteriores, "distancia_km"), seg: soma(viagens, "duracao_s"),
     notaMedia: notas.length ? notas.reduce((s, x) => s + x, 0) / notas.length : null,
     velMax: Math.max(0, ...viagens.map((v) => Number(v.vel_max ?? 0))), velMedia: rodando > 0 ? km / (rodando / 3600) : null,
     consMedido: consV.length ? consV.reduce((s, v) => s + Number(v.consumo_km_l) * Number(v.distancia_km), 0) / consV.reduce((s, v) => s + Number(v.distancia_km), 0) : null,
@@ -147,7 +171,7 @@ async function coletar(tk: string, desdeMs: number, fimMs: number, dias: number)
     abast: abast.length, litros: soma(abast, "litros"), gasto, precoMedio: comPreco.length ? comPreco.reduce((s, a) => s + Number(a.preco_litro), 0) / comPreco.length : null,
     nivel: nivel.length ? nivel[nivel.length - 1] : null,
     tensMedia: tens.length ? tens.reduce((s, x) => s + x, 0) / tens.length : null, tensMin: tens.length ? Math.min(...tens) : null, tempMax: temps.length ? Math.max(...temps) : null,
-    conta, totalAlertas: Object.values(conta).reduce((s, x) => s + x, 0), criticos, manut,
+    conta, totalAlertas: Object.values(conta).reduce((s, x) => s + x, 0), criticos, manut: manut.filter((m, i) => manut.findIndex((o) => o.nome === m.nome) === i),
     topo: Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 3),
   } as Dados;
 }
@@ -162,10 +186,25 @@ function renderResumo(d: Dados): string {
   const fatia = d.kmAnt > 0 ? Math.round((d.km / Math.max(d.km, d.kmAnt)) * 100) : 100;
   const consNum = d.consMedido ?? d.consReal;
   const bem = d.criticos === 0;
-  const mostrar = [...d.viagens].sort((a, b) => Number(b.distancia_km) - Number(a.distancia_km)).slice(0, 12).sort((a, b) => a.inicio.localeCompare(b.inicio));
-  const jornadas = mostrar.map((v) => {
+  const MAX = 20;
+  const mostrar = [...d.viagens].sort((a, b) => Number(b.distancia_km) - Number(a.distancia_km)).slice(0, MAX).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const diaChave = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const diaTitulo = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long" }).toUpperCase();
+  let diaAtual = "";
+  const jornadas = mostrar.map((v, i) => {
     const n = Number(v.nota) > 0 ? Number(v.nota) : null;
-    return `<div class="journey"><table role="presentation" width="100%"><tr><td><div style="color:#8a979b;font-size:11px;line-height:16px;text-transform:uppercase;letter-spacing:.8px;font-weight:700">${esc(dia(v.inicio).replace(/\./g, "").toUpperCase())} · ${hora(v.inicio)}</div><div style="margin-top:6px;color:#14202b;font-size:14px;line-height:19px;font-weight:700">${esc(curto(v.endereco_ini))}</div><div style="color:#899598;font-size:12px;line-height:17px">→ ${esc(curto(v.endereco_fim))}</div></td><td align="right" valign="middle"><div style="color:#14202b;font-size:16px;font-weight:700">${num(v.distancia_km)} <span style="font-size:11px;color:#899598;font-weight:400">km</span></div><div style="margin-top:4px;color:${corNota(n)};font-size:11px;font-weight:700">${n ? "nota " + n : "sem nota"}</div></td></tr></table></div>`;
+    const cor = n === null ? "#9aa7ab" : n >= 80 ? "#2d6fb7" : n >= 60 ? "#e0a030" : "#d9534f";
+    const ultimo = i === mostrar.length - 1;
+    const cab = diaChave(v.inicio) !== diaAtual ? (diaAtual = diaChave(v.inicio), `<tr><td colspan="3" style="padding:${i ? "14px" : "0"} 0 8px"><div style="display:inline-block;padding:5px 10px;background:#eef3f6;border-radius:99px;color:#5d6b70;font-size:10px;line-height:14px;letter-spacing:1px;font-weight:700">${esc(diaTitulo(v.inicio))}</div></td></tr>`) : "";
+    const fim = v.fim ? hora(v.fim) : "";
+    const dur = Number(v.duracao_s) > 0 ? hm2(Number(v.duracao_s)) : "";
+    const linhaBg = `background:linear-gradient(#d3dfe2,#d3dfe2) no-repeat center top;background-size:2px ${ultimo ? "12px" : "100%"}`;
+    return cab + `<tr>
+      <td width="26" valign="top" align="center" style="width:26px;${linhaBg}"><div style="width:10px;height:10px;margin:3px auto 0;border-radius:50%;background:${cor};border:3px solid #fff;box-shadow:0 0 0 2px ${cor}">&nbsp;</div></td>
+      <td valign="top" style="padding:0 0 ${ultimo ? 0 : 20}px 10px"><div style="color:#8a979b;font-size:11px;line-height:16px;letter-spacing:.6px;font-weight:700">${hora(v.inicio)}${fim ? " → " + fim : ""}${dur ? " · " + dur : ""}</div>
+        <div style="margin-top:4px;color:#14202b;font-size:14px;line-height:19px;font-weight:700">${esc(curto(v.endereco_ini))}</div>
+        <div style="color:#6c7a7d;font-size:12px;line-height:17px">→ ${esc(curto(v.endereco_fim))}</div></td>
+      <td valign="top" align="right" style="padding:0 0 ${ultimo ? 0 : 20}px 8px;white-space:nowrap"><div style="color:#14202b;font-size:16px;line-height:20px;font-weight:700">${num(v.distancia_km)} <span style="font-size:11px;color:#899598;font-weight:400">km</span></div><div style="margin-top:3px;color:${cor};font-size:11px;font-weight:700">${n ? "nota " + n : "sem nota"}</div></td></tr>`;
   }).join("");
   const alerta = d.totalAlertas > 0 || d.manut.length > 0;
   const saudeTitulo = alerta ? "Saúde do carro" : "Saúde do carro";
@@ -209,7 +248,7 @@ function renderResumo(d: Dados): string {
   </tr></table>
 
   <table role="presentation" width="100%" style="margin-top:34px"><tr><td><div class="eyebrow" style="color:#8a979b">MOVIMENTAÇÃO</div><div style="margin-top:5px;color:#14202b;font-size:21px;line-height:27px;font-weight:700">Os caminhos da semana</div></td><td align="right" valign="bottom"><a href="${esc(APP_URL)}" style="color:#2d6fb7;font-size:12px;font-weight:700">Ver tudo →</a></td></tr></table>
-  <div style="margin-top:20px;padding-left:4px">${jornadas}</div>
+  <table role="presentation" width="100%" style="margin-top:20px">${jornadas}</table>
   ${d.viagens.length > mostrar.length ? `<div class="small-label" style="margin-top:10px">Mostrando as ${mostrar.length} viagens mais longas de ${d.viagens.length}.</div>` : ""}
 
   <table role="presentation" width="100%" style="margin-top:36px"><tr>
@@ -276,19 +315,16 @@ async function enviarEmail(assunto: string, html: string): Promise<{ ok: boolean
   return { ok: false, erro: `Resend HTTP ${r.status} ${(await r.text().catch(() => "")).slice(0, 200)}` };
 }
 
-async function resumoSemanal(dias: number, testar: boolean) {
+async function resumoSemanal(dias: number, _testar: boolean) {
   const fim = Date.now(), desde = fim - dias * 86400000;
-  const aparelhos = await consulta("civic_dispositivos?select=token");
-  let enviados = 0, viagens = 0; const erros: string[] = [];
-  for (const a of aparelhos) {
-    const d = await coletar(a.token, desde, fim, dias);
-    if (d.viagens.length === 0 && !testar) continue;
-    if (d.viagens.length === 0) continue; // teste também só envia veículos com viagem real
-    const r = await enviarEmail(`🚗 ${d.nome} · resumo de ${dataCurta(desde)} a ${dataCurta(fim)} · ${num(d.km, 0)} km`, renderResumo(d));
-    viagens += d.viagens.length;
-    if (r.ok) enviados++; else if (r.erro) erros.push(r.erro);
-  }
-  return { enviado: enviados > 0, emails: enviados, viagens, ...(erros.length ? { erro: erros[0] } : {}), ...(enviados === 0 && !erros.length ? { motivo: "sem viagens na semana" } : {}) };
+  const tokens = (await consulta("civic_dispositivos?select=token")).map((a) => String(a.token));
+  if (!tokens.length) return { enviado: false, motivo: "sem aparelhos" };
+  const d = await coletar(tokens, desde, fim, dias);
+  if (d.viagens.length === 0) return { enviado: false, emails: 0, viagens: 0, motivo: "sem viagens na semana" };
+  const mostrar = [...d.viagens].sort((a, b) => Number(b.distancia_km) - Number(a.distancia_km)).slice(0, 20);
+  await completarEnderecos(mostrar);
+  const r = await enviarEmail(`🚗 ${d.nome} · resumo de ${dataCurta(desde)} a ${dataCurta(fim)} · ${num(d.km, 0)} km`, renderResumo(d));
+  return { enviado: r.ok, emails: r.ok ? 1 : 0, viagens: d.viagens.length, ...(r.erro ? { erro: r.erro } : {}) };
 }
 
 Deno.serve(async (req) => {
