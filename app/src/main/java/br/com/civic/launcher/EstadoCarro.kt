@@ -112,11 +112,15 @@ class EstadoCarro private constructor(private val ctx: Context) {
                     .put("idade", m.idade ?: JSONObject.NULL)
             }))
             o.put("qualidade", JSONObject()
-                .put("leituras", JSONArray(obd.leituras(agoraMs).map { l ->
+                // OBD + GPS + sensor de movimento no mesmo formato (o campo `fonte` diz de onde vem cada uma).
+                .put("leituras", JSONArray((obd.leituras(agoraMs) + br.com.civic.launcher.obd.QualidadeMovimento.leituras(agoraMs, CaixaPreta.obter(ctx).sensorLigado)).map { l ->
                     JSONObject().put("campo", l.campo).put("valor", l.valor ?: JSONObject.NULL).put("unidade", l.unidade).put("fonte", l.fonte.rotulo)
                         .put("estado", l.estado.name).put("idade_s", if (l.em == 0L) JSONObject.NULL else (agoraMs - l.em) / 1000).put("descartadas", l.descartadas)
                 }))
-                .put("descartadas", JSONObject().also { m -> obd.descartadas.forEach { (k, v) -> m.put(k, v) } }))
+                .put("descartadas", JSONObject().also { m ->
+                    obd.descartadas.forEach { (k, v) -> m.put(k, v) }
+                    br.com.civic.launcher.obd.QualidadeMovimento.leituras(agoraMs).filter { it.descartadas > 0 }.forEach { m.put(it.campo, it.descartadas) }
+                }))
         }
         runCatching {
             val partidas = SaudeBateria.obter(ctx).partidas.filter { !it.demonstracao }
