@@ -27,6 +27,7 @@ class VigiaService : Service() {
     private var gpsLigado = false
     private val ouvinteGps = object : LocationListener {
         override fun onLocationChanged(local: Location) {
+            if (!br.com.civic.launcher.obd.QualidadeMovimento.gps(local)) return // fix impossível: descartado e contado
             LocalEstacionamento.obter(this@VigiaService).registrarPosicao(local)
             Telemetria.obter(this@VigiaService).posicao(local)
             CaixaPreta.obter(this@VigiaService).amostraGps(local)

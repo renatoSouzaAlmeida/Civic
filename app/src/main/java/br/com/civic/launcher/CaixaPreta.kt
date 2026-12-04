@@ -51,9 +51,12 @@ class CaixaPreta private constructor(private val ctx: Context) {
     private val sensores = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val acelerometro = sensores?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private var ouvindo = false
+    /** O acelerômetro está escutando agora (só com o carro em uso). */
+    val sensorLigado: Boolean get() = ouvindo
     private val ouvinte = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
             val mag = Math.sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble()).toFloat()
+            if (!br.com.civic.launcher.obd.QualidadeMovimento.sensor(mag, SensorManager.GRAVITY_EARTH)) return // ruído impossível: descartado e contado
             gPico = max(gPico, abs(mag - SensorManager.GRAVITY_EARTH) / SensorManager.GRAVITY_EARTH)
         }
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}

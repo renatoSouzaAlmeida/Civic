@@ -71,6 +71,7 @@ class Sensores(context: Context) {
     // Todos os métodos são implementados: em Android < 11 eles são abstratos.
     private val ouvinte = object : LocationListener {
         override fun onLocationChanged(local: Location) {
+            if (!br.com.civic.launcher.obd.QualidadeMovimento.gps(local)) return // fix impossível: descartado e contado
             ultimaLocalizacao = local
             velocidadeKmh = if (local.hasSpeed()) local.speed * 3.6f else null
             ComputadorBordo.obter(ctx).amostraGps(velocidadeKmh)

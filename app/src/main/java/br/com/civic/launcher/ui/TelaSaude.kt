@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.com.civic.launcher.CaixaPreta
 import br.com.civic.launcher.obd.MapaSaude
 import br.com.civic.launcher.obd.NivelSaude
 import br.com.civic.launcher.obd.ObdMonitor
@@ -65,6 +66,21 @@ fun TelaSaude(obd: ObdMonitor) {
             }
             val total = obd.descartadas.values.sum()
             if (total > 0) Text("$total leitura(s) impossível(is) descartada(s): ${obd.descartadas.entries.joinToString(", ") { "${it.key} ×${it.value}" }}.", color = Cores.Amarelo, fontSize = 12.sp)
+        }
+        val sensorLigado = CaixaPreta.obter(ctx).sensorLigado
+        Secao("Qualidade do GPS e do sensor de movimento") {
+            Text("Mesmo modelo do OBD: de onde vem, quando foi lido e se ainda vale. O GPS só é \"Atual\" com precisão de 50 m ou melhor.", color = Cores.TextoSuave, fontSize = 13.sp)
+            br.com.civic.launcher.obd.QualidadeMovimento.leituras(agora, sensorLigado).forEach { l ->
+                val cor = when (l.estado) { br.com.civic.launcher.obd.EstadoLeitura.Atual -> Cores.Ok; br.com.civic.launcher.obd.EstadoLeitura.Atrasada -> Cores.Amarelo; else -> Cores.TextoSuave }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(l.campo, color = Cores.Texto, fontSize = 14.sp, modifier = Modifier.weight(1.2f))
+                    Text(if (l.valor != null) "${l.valor} ${l.unidade}" else "—", color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("${l.fonte.rotulo} · ${br.com.civic.launcher.obd.QualidadeDados.idade(l.em, agora)}", color = Cores.TextoSuave, fontSize = 12.sp, modifier = Modifier.weight(1.3f))
+                    Text(l.estado.rotulo, color = cor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(92.dp))
+                }
+                br.com.civic.launcher.obd.QualidadeMovimento.dica(l, sensorLigado)?.let { Text(it, color = Cores.TextoSuave, fontSize = 12.sp) }
+                if (l.descartadas > 0) Text("${l.descartadas} leitura(s) impossível(is) descartada(s).", color = Cores.Amarelo, fontSize = 12.sp)
+            }
         }
         Text("Resumo do que o app mede. É indício para conversar com a oficina, não diagnóstico: um subsistema \"normal\" só vale para o que foi medido.", color = Cores.TextoSuave, fontSize = 12.sp)
     }

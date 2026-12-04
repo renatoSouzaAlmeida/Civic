@@ -63,3 +63,74 @@ object QualidadeDados {
 
     fun formatar(v: Number?, casas: Int = 0): String? = v?.let { if (casas == 0) it.toDouble().let { d -> Math.round(d).toString() } else "%.${casas}f".format(Locale("pt", "BR"), it.toDouble()) }
 }
+
+/**
+ * Qualidade dos dados de GPS e do sensor de movimento do aparelho (mesmo modelo do OBD: fonte, hora, validade e estado).
+ * O GPS vale 10 s e só é "Atual" com precisão de 50 m ou melhor; fix fora do possível (velocidade acima de 300 km/h, precisão pior que 500 m) é descartado e contado.
+ * O acelerômetro só fica ligado com o carro em uso (caixa-preta): parado, ele aparece como "Indisponível" sem ser falha.
+ */
+object QualidadeMovimento {
+    const val VALIDADE_GPS_MS = 10_000L
+    const val VALIDADE_SENSOR_MS = 5_000L
+    const val PRECISAO_BOA_M = 50f
+    private const val PRECISAO_MAX_M = 500f
+    private const val VELOCIDADE_MAX_MS = 300f / 3.6f
+    private const val ACELERACAO_MAX = 80f // m/s² (~8 g): acima disso é ruído do sensor
+
+    @Volatile private var gpsEm = 0L
+    @Volatile private var gpsHoraFix = 0L
+    @Volatile private var gpsPrecisao: Float? = null
+    @Volatile private var gpsVelKmh: Float? = null
+    @Volatile private var gpsDescartados = 0
+    @Volatile private var sensorEm = 0L
+    @Volatile private var sensorG: Float? = null
+    @Volatile private var sensorDescartados = 0
+
+    /** Registra um fix do GPS. Devolve false se for impossível (a quem chama cabe ignorá-lo). Vários ouvintes recebem o mesmo fix: conta uma vez. */
+    fun gps(l: android.location.Location): Boolean {
+        if (l.time == gpsHoraFix && gpsHoraFix != 0L) return true
+        gpsHoraFix = l.time
+        val impossivel = (l.hasSpeed() && l.speed > VELOCIDADE_MAX_MS) || (l.hasAccuracy() && l.accuracy > PRECISAO_MAX_M)
+        if (impossivel) { gpsDescartados++; return false }
+        gpsEm = System.currentTimeMillis()
+        gpsPrecisao = if (l.hasAccuracy()) l.accuracy else null
+        gpsVelKmh = if (l.hasSpeed()) l.speed * 3.6f else null
+        return true
+    }
+
+    /** Registra uma amostra do acelerômetro (módulo em m/s²). Devolve false se for ruído impossível. */
+    fun sensor(modulo: Float, gravidade: Float): Boolean {
+        if (modulo > ACELERACAO_MAX) { sensorDescartados++; return false }
+        sensorEm = System.currentTimeMillis()
+        sensorG = Math.abs(modulo - gravidade) / gravidade
+        return true
+    }
+
+    /** As leituras do GPS e do sensor para a tela de saúde. `sensorLigado` = a caixa-preta está escutando o acelerômetro agora. */
+    fun leituras(agora: Long = System.currentTimeMillis(), sensorLigado: Boolean = false): List<LeituraQ> {
+        val precisao = gpsPrecisao
+        val gpsBom = precisao == null || precisao <= PRECISAO_BOA_M
+        fun estadoGps(valor: Any?) = when {
+            valor == null || gpsEm == 0L -> EstadoLeitura.Indisponivel
+            agora - gpsEm > VALIDADE_GPS_MS || !gpsBom -> EstadoLeitura.Atrasada
+            else -> EstadoLeitura.Atual
+        }
+        val sensorEstado = when {
+            sensorG == null || sensorEm == 0L || !sensorLigado -> EstadoLeitura.Indisponivel
+            agora - sensorEm > VALIDADE_SENSOR_MS -> EstadoLeitura.Atrasada
+            else -> EstadoLeitura.Atual
+        }
+        return listOf(
+            LeituraQ("Precisão do GPS", precisao?.let { "±" + Math.round(it) }, "m", FonteDado.Gps, gpsEm, VALIDADE_GPS_MS, estadoGps(precisao), gpsDescartados),
+            LeituraQ("Velocidade pelo GPS", QualidadeDados.formatar(gpsVelKmh), "km/h", FonteDado.Gps, gpsEm, VALIDADE_GPS_MS, estadoGps(gpsVelKmh)),
+            LeituraQ("Sensor de movimento (pico)", QualidadeDados.formatar(sensorG, 2), "g", FonteDado.Sensor, sensorEm, VALIDADE_SENSOR_MS, sensorEstado, sensorDescartados),
+        )
+    }
+
+    /** Dica curta do porquê de uma leitura não estar "Atual". */
+    fun dica(l: LeituraQ, sensorLigado: Boolean): String? = when {
+        l.fonte == FonteDado.Sensor && l.estado == EstadoLeitura.Indisponivel && !sensorLigado -> "Desligado com o carro parado (poupa bateria); liga quando o carro anda."
+        l.fonte == FonteDado.Gps && l.estado == EstadoLeitura.Atrasada && l.valor != null && gpsPrecisao?.let { it > PRECISAO_BOA_M } == true -> "Sinal fraco (garagem, túnel ou prédio): posição pouco precisa."
+        else -> null
+    }
+}
