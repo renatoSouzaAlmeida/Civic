@@ -74,12 +74,27 @@ async function enderecoCurto(lat: unknown, lon: unknown): Promise<string | null>
   }
   return null;
 }
-async function completarEnderecos(viagens: Linha[]) {
+// Endereços já conhecidos (estacionamentos com endereço gravado): o ponto da viagem usa o mais próximo, até 250 m. Não depende de serviço externo.
+const metros = (la1: number, lo1: number, la2: number, lo2: number) => {
+  const p = Math.PI / 180, a = Math.sin((la2 - la1) * p / 2) ** 2 + Math.cos(la1 * p) * Math.cos(la2 * p) * Math.sin((lo2 - lo1) * p / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(a));
+};
+let externosOk = true; // se as três fontes externas recusarem a primeira consulta, não insiste nas outras
+async function completarEnderecos(viagens: Linha[], tokens: string[]) {
+  const conhecidos = (await consulta(`civic_estacionamentos?dispositivo=in.(${tokens.map(encodeURIComponent).join(",")})&endereco=not.is.null&select=lat,lon,endereco&order=data.desc&limit=1000`))
+    .map((e) => ({ la: Number(e.lat), lo: Number(e.lon), e: String(e.endereco) })).filter((e) => Number.isFinite(e.la) && Number.isFinite(e.lo));
   const cache = new Map<string, string | null>();
   const limite = Date.now() + 45_000; // não deixa a função passar do tempo
   const busca = async (la: unknown, lo: unknown) => {
     const k = `${Number(la).toFixed(3)},${Number(lo).toFixed(3)}`;
-    if (!cache.has(k)) cache.set(k, Date.now() < limite ? await enderecoCurto(la, lo) : null);
+    if (!cache.has(k)) {
+      const la2 = Number(la), lo2 = Number(lo);
+      let melhor: { d: number; e: string } | null = null;
+      for (const c of conhecidos) { const d = metros(la2, lo2, c.la, c.lo); if (d <= 250 && (!melhor || d < melhor.d)) melhor = { d, e: c.e }; }
+      let r: string | null = melhor ? melhor.e : null;
+      if (!r && externosOk && Date.now() < limite) { r = await enderecoCurto(la, lo); if (!r) externosOk = false; }
+      cache.set(k, r);
+    }
     return cache.get(k) ?? null;
   };
   let preenchidos = 0, falhas = 0;
@@ -343,7 +358,7 @@ async function resumoSemanal(dias: number, _testar: boolean) {
   const d = await coletar(tokens, desde, fim, dias);
   if (d.viagens.length === 0) return { enviado: false, emails: 0, viagens: 0, motivo: "sem viagens na semana" };
   const mostrar = [...d.viagens].sort((a, b) => Number(b.distancia_km) - Number(a.distancia_km)).slice(0, 20);
-  await completarEnderecos(mostrar);
+  await completarEnderecos(mostrar, tokens);
   const r = await enviarEmail(`🚗 ${d.nome} · resumo de ${dataCurta(desde)} a ${dataCurta(fim)} · ${num(d.km, 0)} km`, renderResumo(d));
   return { enviado: r.ok, emails: r.ok ? 1 : 0, viagens: d.viagens.length, ...(r.erro ? { erro: r.erro } : {}) };
 }
