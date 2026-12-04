@@ -5,10 +5,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -28,6 +32,27 @@ class MainActivity : ComponentActivity() {
     private lateinit var sensores: Sensores
     private lateinit var obd: ObdMonitor
     private var modoTema by mutableStateOf(ModoTema.Automatico)
+    private val principal = Handler(Looper.getMainLooper())
+    private var inicioMs = 0L
+    private var pendentesRede = false
+
+    /** Atualização do app e sincronização com a nuvem esperam o OBD conectar (ou 8 s): a rede e o disco não disputam com a conexão do adaptador. */
+    private val aposObd = object : Runnable {
+        var tentativas = 0
+        override fun run() {
+            if (!visivel) return
+            if (obd.estado == EstadoObd.Conectado || ++tentativas >= 16) { executarPendentesRede(); return }
+            principal.postDelayed(this, 500)
+        }
+    }
+
+    private fun executarPendentesRede() {
+        if (pendentesRede) return
+        pendentesRede = true
+        atualizador.verificar()
+        // Baixa a manutenção da nuvem (fica com o mais recente), envia de volta e avisa no celular o que estiver vencendo.
+        Nuvem.obter(this).baixarESincronizar(Veiculo.obter(this))
+    }
 
     // Localização (velocidade/clima), telefone (sinal da rede) e Bluetooth (ícone de status).
     private val pedirPermissoes =
@@ -38,13 +63,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        inicioMs = SystemClock.elapsedRealtime()
+        // O OBD é o que mais demora para ficar pronto: começa a conectar antes de montar o resto.
+        obd = ObdMonitor.obter(this)
+        obd.iniciar()
         MonitorTravamento.iniciar(this)
         Abertura.registrar(this, if (savedInstanceState == null) "launcher aberto (${intent?.categories?.joinToString { it.substringAfterLast('.') } ?: "sem categoria"})" else "launcher recriado")
         enableEdgeToEdge()
         monitor = MediaMonitor(this)
         atualizador = Atualizador(this)
         sensores = Sensores(this)
-        obd = ObdMonitor.obter(this)
         runCatching { androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, VigiaService::class.java)) }
         Telemetria.obter(this) // eventos de ignição, trajeto e status online para o dashboard
         modoTema = ModoTema.ler(this)
@@ -58,6 +86,8 @@ class MainActivity : ComponentActivity() {
             }
             // No automático, a lanterna acesa (sinal do carro) também ativa o tema escuro, além do horário.
             val lanterna = obd.estado == EstadoObd.Conectado && obd.dados.farolete == true
+            // Mede a abertura (vai para a nuvem junto com o registro de aberturas): tempo da criação da tela até a Home desenhada.
+            if (savedInstanceState == null) LaunchedEffect(Unit) { Abertura.registrar(this@MainActivity, "Home pronta em ${SystemClock.elapsedRealtime() - inicioMs} ms") }
             CivicTheme(modoTema.escuro(hora) || (modoTema == ModoTema.Automatico && lanterna)) {
                 HomeScreen(monitor, atualizador, sensores, obd, modoTema) { alternarTema() }
             }
@@ -87,16 +117,17 @@ class MainActivity : ComponentActivity() {
         visivel = true
         // O painel de direção só aparece sobre o Waze; ao voltar para o launcher ele sai.
         stopService(Intent(this, PainelService::class.java))
+        obd.iniciar()
         monitor.iniciar()
         sensores.iniciar()
-        obd.iniciar()
-        atualizador.verificar()
-        // Baixa a manutenção da nuvem (fica com o mais recente), envia de volta e avisa no celular o que estiver vencendo.
-        Nuvem.obter(this).baixarESincronizar(Veiculo.obter(this))
+        pendentesRede = false
+        aposObd.tentativas = 0
+        principal.postDelayed(aposObd, 500)
     }
 
     override fun onStop() {
         visivel = false
+        principal.removeCallbacks(aposObd)
         monitor.parar()
         sensores.parar()
         super.onStop()

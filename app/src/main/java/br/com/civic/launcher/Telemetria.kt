@@ -270,8 +270,9 @@ class Telemetria private constructor(private val ctx: Context) {
     }
 
     private fun retirar(a: JSONArray, qtd: Int): JSONArray = JSONArray().also { n -> for (i in qtd until a.length()) n.put(a.get(i)) }
-    private fun ler(chave: String) = runCatching { JSONArray(prefs.getString(chave, "[]")) }.getOrDefault(JSONArray())
-    private fun gravar(chave: String, a: JSONArray) = prefs.edit().putString(chave, a.toString()).apply()
+    // Filas em SQLite (BancoLocal): migram sozinhas do SharedPreferences na primeira leitura.
+    private fun ler(chave: String) = BancoLocal.ler(ctx, "telemetria_$chave", prefs, chave)
+    private fun gravar(chave: String, a: JSONArray) = BancoLocal.gravar(ctx, "telemetria_$chave", a)
     private fun versao() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
     private fun iso(ms: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 

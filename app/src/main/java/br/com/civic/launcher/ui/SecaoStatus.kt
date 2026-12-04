@@ -104,6 +104,7 @@ fun SecaoStatusApp() {
                 else -> ItemStatus("Nuvem (Supabase)", NivelStatus.Atencao, "Sem resposta desde que o app abriu. Sem internet?")
             }
         )
+        add(ItemStatus("Banco local (SQLite)", NivelStatus.Ok, "Filas guardadas no aparelho: ${br.com.civic.launcher.BancoLocal.resumo(ctx)}"))
         Sincronizacao.resumo(ctx).let { (ok, texto) -> add(ItemStatus("Sincronização", if (ok) NivelStatus.Ok else NivelStatus.Atencao, texto, "Enviar agora") { Sincronizacao.enviarAgora(ctx) }) }
         add(
             when {

@@ -26,8 +26,9 @@ object FilaRelatorios {
     var aoEnviar: ((String) -> Unit)? = null
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("fila_relatorios", Context.MODE_PRIVATE)
-    private fun ler(ctx: Context): JSONArray = runCatching { JSONArray(prefs(ctx).getString("itens", "[]")) }.getOrDefault(JSONArray())
-    private fun gravar(ctx: Context, a: JSONArray) { prefs(ctx).edit().putString("itens", a.toString()).commit(); pendentes = a.length() }
+    // Fila em SQLite (BancoLocal), migrada sozinha do SharedPreferences; a gravação espera o disco (a central pode apagar logo depois).
+    private fun ler(ctx: Context): JSONArray = BancoLocal.ler(ctx, "fila_relatorios", prefs(ctx), "itens")
+    private fun gravar(ctx: Context, a: JSONArray) { BancoLocal.gravarAgora(ctx, "fila_relatorios", a); pendentes = a.length() }
 
     fun contar(ctx: Context) { pendentes = ler(ctx).length() }
 
