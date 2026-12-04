@@ -12,6 +12,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.civic.launcher.CameraCarro
+import br.com.civic.launcher.Configuracoes
+import br.com.civic.launcher.GravadorCamera
 
 /** Câmera do carro (AZDOME): nome da rede e senha da câmera e o botão de sondagem; mostra o que ela respondeu. */
 @Composable
@@ -19,6 +21,22 @@ fun SecaoCamera() {
     val ctx = LocalContext.current
     var ssid by remember { mutableStateOf(CameraCarro.ssid(ctx)) }
     var senha by remember { mutableStateOf(CameraCarro.senha(ctx)) }
+    val config = remember { Configuracoes.obter(ctx) }
+    Secao("Câmera do carro (AZDOME): gravar em situação de perigo") {
+        Text("Quando a caixa-preta dispara (frenagem brusca, possível colisão, SOS ou alerta crítico), a multimídia entra no Wi-Fi da câmera e grava um trecho do vídeo (só imagem, câmera 1) em Filmes/Civic Câmera, guardando os 12 mais recentes. Grava só o DEPOIS do evento; o ANTES fica no gravador de ciclo da própria câmera. Experimental. Atenção: usar o Wi-Fi da central pode derrubar o CarPlay/Android Auto sem fio durante a gravação.", color = Cores.TextoSuave, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Opcao("Gravar nos eventos", config.cameraEventosAtiva, Modifier.weight(1f)) { config.salvarCameraEventos(true, config.cameraSegundos) }
+            Opcao("Desligado", !config.cameraEventosAtiva, Modifier.weight(1f)) { config.salvarCameraEventos(false, config.cameraSegundos) }
+        }
+        if (config.cameraEventosAtiva) {
+            Text("Duração do trecho", color = Cores.Texto, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(20, 30, 45).forEach { v -> Opcao("$v s", config.cameraSegundos == v, Modifier.weight(1f)) { config.salvarCameraEventos(true, v) } }
+            }
+            BotaoPilula("Gravar um trecho agora (teste)", Icons.Filled.Videocam, Modifier.fillMaxWidth()) { GravadorCamera.gravar(ctx, "teste") }
+        }
+        GravadorCamera.situacao?.let { Text(it, color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    }
     Secao("Câmera do carro (AZDOME): sondagem") {
         Text("Testa a integração com a câmera: a multimídia entra no Wi-Fi da câmera só durante o teste (a internet continua pelos dados móveis), vê o que ela responde e manda o resultado para a nuvem. Feche o app da AZDOME no celular antes (a câmera aceita um aparelho por vez). Se não conectar: use o Wi-Fi 2,4G da câmera (a central pode não ter 5 GHz) ou ligue o Wi-Fi da câmera à mão nas Configurações do Android e toque em Testar.", color = Cores.TextoSuave, fontSize = 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

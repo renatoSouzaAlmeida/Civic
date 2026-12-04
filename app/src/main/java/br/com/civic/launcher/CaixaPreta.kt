@@ -115,6 +115,7 @@ class CaixaPreta private constructor(private val ctx: Context) {
         val agora = System.currentTimeMillis()
         if (agora - (ultimoDisparo[motivo] ?: 0L) < 30_000L && motivo != "teste") return
         ultimoDisparo[motivo] = agora
+        GravadorCamera.gravar(ctx, motivo) // grava o vídeo da câmera do carro, se ligado em Config. > Câmera
         val fim = agora + config.caixaPretaPosS * 1_000L
         val g = gravando
         if (g != null) { g.motivos.add(motivo); if (detalhe.isNotEmpty()) g.detalhes.add(detalhe); g.fim = max(g.fim, fim); return }

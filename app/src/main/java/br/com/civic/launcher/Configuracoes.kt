@@ -67,7 +67,12 @@ class Configuracoes private constructor(ctx: Context) {
         private set
     var caixaPretaPosS by mutableStateOf(prefs.getInt("cp_pos_s", 15))
         private set
-    /** TPMS (pressão dos pneus por sensores Bluetooth): desligado até o dono ter os sensores. */
+    /** Câmera do carro: grava um trecho do vídeo ao vivo quando a caixa-preta dispara (desligado: usa o Wi-Fi da central). */
+    var cameraEventosAtiva by mutableStateOf(prefs.getBoolean("camera_eventos", false))
+        private set
+    var cameraSegundos by mutableStateOf(prefs.getInt("camera_segundos", 30))
+        private set
+ por sensores Bluetooth): desligado até o dono ter os sensores. */
     var tpmsAtivo by mutableStateOf(prefs.getBoolean("tpms_ativo", false))
         private set
     /** Pressão ideal dos pneus em psi (Civic G9: 32) e unidade de exibição. */
@@ -153,6 +158,7 @@ class Configuracoes private constructor(ctx: Context) {
     fun salvarModoLeve(v: Boolean) { modoLeve = v; prefs.edit().putBoolean("modo_leve", v).apply() }
     fun salvarCapacidade(v: String) { capacidadeTanque = v.filter { it.isDigit() }.take(3).toIntOrNull() ?: 0; prefs.edit().putInt("capacidade_tanque", capacidadeTanque).apply() }
     fun salvarVoz(v: Boolean) { vozAlertas = v; prefs.edit().putBoolean("voz_alertas", v).apply() }
+    fun salvarCameraEventos(ativa: Boolean, segundos: Int) { cameraEventosAtiva = ativa; cameraSegundos = segundos; prefs.edit().putBoolean("camera_eventos", ativa).putInt("camera_segundos", segundos).apply() }
     fun salvarCaixaPreta(ativa: Boolean) { caixaPretaAtiva = ativa; prefs.edit().putBoolean("cp_ativa", ativa).apply() }
     fun salvarCaixaPretaJanelas(pre: Int, pos: Int) { caixaPretaPreS = pre; caixaPretaPosS = pos; prefs.edit().putInt("cp_pre_s", pre).putInt("cp_pos_s", pos).apply() }
     fun salvarTpmsAtivo(v: Boolean) { tpmsAtivo = v; prefs.edit().putBoolean("tpms_ativo", v).apply() }
