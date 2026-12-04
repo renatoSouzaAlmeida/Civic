@@ -192,8 +192,8 @@ object CameraCarro {
         val portas = JSONObject()
         var ip: String? = null
         for (a in alvos) {
-            val abertas = listOf(80, 554, 8192, 3333, 8080, 7777, 6666, 9000).filter { porta ->
-                runCatching { rede.socketFactory.createSocket().use { s -> s.connect(InetSocketAddress(a, porta), 1_200); true } }.getOrDefault(false)
+            val abertas = listOf(21, 22, 23, 80, 81, 443, 554, 8000, 8080, 8081, 8192, 8554, 8888, 8899, 3333, 5000, 5001, 6666, 7070, 7777, 9000, 9527, 6200, 49152).filter { porta ->
+                runCatching { rede.socketFactory.createSocket().use { s -> s.connect(InetSocketAddress(a, porta), 600); true } }.getOrDefault(false)
             }
             portas.put(a, JSONArray(abertas))
             linha("$a: portas abertas ${abertas.ifEmpty { listOf("nenhuma") }.joinToString()}")
@@ -210,7 +210,7 @@ object CameraCarro {
             http.put(cmd, JSONObject().put("nome", nome).put("codigo", cod).put("resposta", txt))
             linha("cmd $cmd ($nome): HTTP $cod ${txt.take(120).replace('\n', ' ')}")
         }
-        for (caminho in listOf("/", "/DCIM/", "/CARDV/", "/NOVATEK/")) {
+        for (caminho in listOf("/", "/DCIM/", "/CARDV/", "/NOVATEK/", "/index.html", "/cgi-bin/", "/app/getdeviceattr", "/api/", "/mnt/sd/", "/sd/", "/video/", "/files", "/file/list")) {
             val (cod, txt) = get(rede, "http://$cam$caminho", 3_000)
             http.put(caminho, JSONObject().put("codigo", cod).put("resposta", txt))
             linha("GET $caminho: HTTP $cod ${txt.take(80).replace('\n', ' ')}")

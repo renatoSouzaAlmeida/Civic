@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LocalGasStation
@@ -58,6 +59,7 @@ fun BotoesHome(modifier: Modifier = Modifier) {
     val ns = remember { NotificacoesSistema.obter(ctx) }
     var verNotificacoes by remember { mutableStateOf(false) }
     var verAnalise by remember { mutableStateOf(false) }
+    var verCamera by remember { mutableStateOf(false) }
     val escopo = rememberCoroutineScope()
     val total = central.naoLidas + ns.visiveis.size
 
@@ -73,6 +75,11 @@ fun BotoesHome(modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
             ) { Text(if (total > 9) "9+" else "$total", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
         }
+        // Câmera do carro (AZDOME): abre o vídeo ao vivo.
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, CircleShape).toqueSuave { verCamera = true },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Videocam, "Câmera do carro", tint = Cores.Destaque, modifier = Modifier.size(26.dp)) }
         // Análise geral: um clique lê tudo e grava na nuvem.
         Row(
             Modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, RoundedCornerShape(26.dp))
@@ -88,6 +95,7 @@ fun BotoesHome(modifier: Modifier = Modifier) {
 
     if (verNotificacoes) ModalNotificacoes { verNotificacoes = false }
     if (verAnalise) ModalAnaliseGeral { verAnalise = false }
+    if (verCamera) CameraAoVivo { verCamera = false }
 }
 
 /** Janela escura padrão dos dois modais: título, conteúdo rolável e rodapé. */

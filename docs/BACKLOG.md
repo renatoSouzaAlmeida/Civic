@@ -408,7 +408,7 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
   - os comandos HTTP 3016 (viva), 3012 (versão), 3014 (estado), 3017 (espaço), 3015 (lista de arquivos) e 2016;
   - os caminhos RTSP do vídeo ao vivo.
   - O resultado vai para a nuvem (tipo `camera`).
-- [ ] **Etapa 2 (conforme a sondagem):** atalho na launcher, lista e download dos vídeos (ex.: gravar o trecho de uma colisão ou do SOS), foto, vídeo ao vivo (se o RTSP responder) e situação da câmera (gravando, espaço livre).
+- [~] **Etapa 2 (parcial, 04/12/2026):** *feito:* **atalho na Home** (ícone de câmera ao lado das notificações) que abre o vídeo ao vivo direto, e botão **Foto** no vídeo ao vivo (copia o quadro da tela e salva em Imagens/Civic Câmera; sem permissão extra no Android 10+). *Sondagem ampliada* (mais portas, como FTP 21, 8080, 8899, 5000, e mais caminhos HTTP) para achar como a câmera lista e entrega os vídeos. **Falta (depende de descobrir a API da câmera, ver o item "Comandos HTTP" abaixo):** lista e download dos vídeos (ex.: trecho de colisão ou SOS) e situação da câmera (gravando, espaço livre). Rodar "Testar a câmera" de novo no carro e olhar o relatório `camera`.
 - [x] **Câmera: não conectou (01/12/2026).** Três tentativas no Wi-Fi 5G (`M550Pro_065f38_5G`) terminaram em "não conectou". A sondagem agora registra:
   - se a central tem Wi-Fi 5 GHz e se enxerga a rede da câmera (faixa e sinal);
   - quanto tempo levou para falhar.

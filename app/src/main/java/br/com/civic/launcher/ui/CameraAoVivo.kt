@@ -1,12 +1,19 @@
 package br.com.civic.launcher.ui
 
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.SurfaceView
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -83,6 +90,10 @@ fun CameraAoVivo(aoFechar: () -> Unit) {
                 Text("Câmera ao vivo", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Opcao("Câmera 1 (frente)", canal == "av4", Modifier.width(190.dp)) { canal = "av4" }
                 Opcao("Câmera 2", canal == "av5", Modifier.width(140.dp)) { canal = "av5" }
+                BotaoPilula("Foto", Icons.Filled.PhotoCamera) {
+                    if (!tocando) Toast.makeText(ctx, "Espere o vídeo aparecer para tirar a foto.", Toast.LENGTH_SHORT).show()
+                    else tirarFoto(ctx, superficie)
+                }
                 BotaoPilula("Fechar", Icons.Filled.Close) { aoFechar() }
             }
             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF111111)), contentAlignment = Alignment.Center) {
@@ -95,4 +106,28 @@ fun CameraAoVivo(aoFechar: () -> Unit) {
             }
         }
     }
+}
+
+/** Copia o quadro que está na tela (PixelCopy) e guarda em Imagens/Civic Câmera (Android 10+) ou na pasta do app. */
+private fun tirarFoto(ctx: android.content.Context, v: SurfaceView) {
+    if (v.width <= 0 || v.height <= 0) return
+    val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+    PixelCopy.request(v, bmp, { r ->
+        val nome = "camera_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date()) + ".jpg"
+        val ok = r == PixelCopy.SUCCESS && runCatching {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val cv = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, nome)
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Civic Câmera")
+                }
+                val uri = ctx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)!!
+                ctx.contentResolver.openOutputStream(uri)!!.use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            } else {
+                val dir = java.io.File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "Civic Câmera").apply { mkdirs() }
+                java.io.File(dir, nome).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            }
+        }.isSuccess
+        Toast.makeText(ctx, if (ok) "Foto salva em Imagens/Civic Câmera." else "Não foi possível tirar a foto.", Toast.LENGTH_LONG).show()
+    }, Handler(Looper.getMainLooper()))
 }
