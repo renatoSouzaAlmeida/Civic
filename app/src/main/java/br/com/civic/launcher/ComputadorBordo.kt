@@ -383,7 +383,8 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         if (v.serie.isNotEmpty()) o.put("serie", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
         if (v.comObd) o.put("marcha_lenta_s", v.marchaLentaMs / 1000)
         runCatching { JSONObject(v.sinais) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("sinais", it) }
-        if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto)) } })
+        if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto).also { j -> val i = TiposEvento.linhaDoTempo(e.tipo)
+            j.put("id", TiposEvento.idEstavel(v.inicio, e.em, e.tipo)).put("tipo_padrao", i.padrao).put("fonte", if (e.tipo in setOf("frenagem", "aceleracao", "rpm", "alerta") && !v.comObd) "gps" else i.fonte).put("confianca", i.confianca) }) } })
         v.latIni?.let { o.put("lat_ini", it) }; v.lonIni?.let { o.put("lon_ini", it) }
         v.latFim?.let { o.put("lat_fim", it) }; v.lonFim?.let { o.put("lon_fim", it) }
         eIni?.let { o.put("endereco_ini", it) }; eFim?.let { o.put("endereco_fim", it) }

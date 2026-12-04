@@ -145,7 +145,7 @@ class Sos private constructor(private val ctx: Context) {
     fun cancelar() {
         if (contagem == null) return
         contagem = null; principal.removeCallbacks(tique)
-        Nuvem.obter(ctx).avisar("sos", "🆘 SOS cancelado pelo motorista antes do envio.")
+        Nuvem.obter(ctx).avisar("sos", "🆘 SOS cancelado pelo motorista antes do envio.", padrao = "sos_cancelled")
     }
 
     fun enviarAgora() { if (contagem == null) return; contagem = null; principal.removeCallbacks(tique); enviar(teste = false) }

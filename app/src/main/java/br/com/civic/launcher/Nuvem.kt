@@ -278,10 +278,11 @@ class Nuvem private constructor(ctx: Context) {
      * também no sininho do topo do app.
      */
     fun avisar(tipo: String, mensagem: String, forcar: Boolean = false, registrarNoSino: Boolean = true,
+        /** Tipo padronizado do evento (ex.: geofence_enter); sem ele vale o mapa de TiposEvento. */ padrao: String? = null,
         /** Resposta da nuvem: (enviado ao Telegram, vinculado, sem conexão). */ aoResponder: ((Boolean, Boolean, Boolean) -> Unit)? = null) {
         if (registrarNoSino && tipo != "teste") central.registrar(tipo, mensagem)
         if (!avisosLigados && !forcar) return
-        funcao(JSONObject().put("acao", "enviar").put("tipo", tipo).put("mensagem", mensagem)) { r ->
+        funcao(JSONObject().put("acao", "enviar").put("tipo", tipo).put("mensagem", mensagem).also { o -> padrao?.let { o.put("tipo_padrao", it) } }) { r ->
             if (forcar) situacao = when {
                 r == null -> "Sem conexão com a nuvem."
                 r.optBoolean("enviado") -> "Mensagem de teste enviada."
@@ -330,7 +331,10 @@ class Nuvem private constructor(ctx: Context) {
         // Camada de eventos confiável: todo aviso nasce com um identificador próprio (gerado aqui, no aparelho) e a hora em que aconteceu.
         // Se a resposta se perder ou o aviso for para a fila sem internet, o reenvio leva o MESMO event_id e a nuvem não duplica.
         if (corpo.optString("acao") in ACOES_NA_FILA && !corpo.has("event_id")) {
-            corpo.put("event_id", UUID.randomUUID().toString()).put("ocorreu_em", System.currentTimeMillis()).put("fonte", "app")
+            val info = TiposEvento.aviso(corpo.optString("tipo"))
+            corpo.put("event_id", UUID.randomUUID().toString()).put("ocorreu_em", System.currentTimeMillis()).put("fonte", info.fonte)
+                .put("confianca", info.confianca).put("sync_status", "pending")
+            if (!corpo.has("tipo_padrao") && info.padrao.isNotEmpty()) corpo.put("tipo_padrao", info.padrao)
                 .put("versao_app", runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?").put("payload_versao", 1)
         }
         fila.execute {
@@ -408,6 +412,10 @@ class Nuvem private constructor(ctx: Context) {
         prefs.edit().putString("fila_avisos", n.toString()).apply()
     }
 
+    /** Avisos descartados por ficarem mais de 48 h sem conseguir subir (sync_status = failed). */
+    val avisosDescartados: Int get() = prefs.getInt("avisos_descartados", 0)
+    private fun descartar() { prefs.edit().putInt("avisos_descartados", prefs.getInt("avisos_descartados", 0) + 1).apply() }
+
     /** Envia os avisos que ficaram sem internet (chamado a cada 30 s pela telemetria). Avisos com mais de 48 h são descartados. */
     fun reenviarPendentes() {
         if (!Sincronizacao.podeTentar("avisos")) return
@@ -421,8 +429,8 @@ class Nuvem private constructor(ctx: Context) {
                 val item = a.getJSONObject(i)
                 if (parou) { restantes.put(item); continue }
                 val idade = agora - item.getLong("t")
-                if (idade > 48 * 3_600_000L) continue
-                val c = JSONObject(item.getJSONObject("c").toString())
+                if (idade > 48 * 3_600_000L) { descartar(); continue } // sync_status = failed: não chegou à nuvem em 48 h
+                val c = JSONObject(item.getJSONObject("c").toString()).put("via_fila", true)
                 runCatching { completarEndereco(c) } // sem internet na hora do aviso, o endereço não veio: tenta agora
                 if (idade > 120_000L) c.put("mensagem", "⏱️ Enviado com atraso (${idade / 60_000} min): estava sem internet.\n" + c.optString("mensagem"))
                 val ok = garantirCadastro() && http("POST", "/functions/v1/civic-notificar", c.toString()).first in 200..299

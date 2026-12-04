@@ -207,7 +207,9 @@ class Telemetria private constructor(private val ctx: Context) {
         enviando = true
         val token = Nuvem.obter(ctx).token
         // O banco (PostgREST) recusa lote cujas linhas têm campos diferentes (erro 400): todas as linhas ganham os mesmos campos, nulos quando faltam.
-        val ev = JSONArray(); for (i in 0 until eventos.length()) ev.put(JSONObject(eventos.getJSONObject(i).toString()).put("dispositivo", token).also { o -> listOf("lat", "lon", "tensao").forEach { k -> if (!o.has(k)) o.put(k, JSONObject.NULL) } })
+        val ev = JSONArray(); for (i in 0 until eventos.length()) ev.put(JSONObject(eventos.getJSONObject(i).toString()).put("dispositivo", token).also { o -> listOf("lat", "lon", "tensao").forEach { k -> if (!o.has(k)) o.put(k, JSONObject.NULL) }
+            val info = TiposEvento.ignicao(o.optString("tipo")) // identificador estável: o mesmo evento reenviado tem o mesmo event_id
+            o.put("event_id", TiposEvento.idEstavel(token, o.optString("tipo"), o.opt("em"))).put("tipo_padrao", info.padrao).put("fonte", info.fonte).put("confianca", info.confianca) })
         val pt = JSONArray(); for (i in 0 until pontos.length()) pt.put(JSONObject(pontos.getJSONObject(i).toString()).put("dispositivo", token))
         val nEv = ev.length(); val nPt = pt.length()
         val nuvem = Nuvem.obter(ctx)

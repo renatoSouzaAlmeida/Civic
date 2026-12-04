@@ -6,7 +6,7 @@
 //   { acao: "info" }                    -> nome do bot e se o aparelho já está vinculado
 //   { acao: "vincular" }                -> procura o código do aparelho nas mensagens do bot e grava o chat
 //   { acao: "enviar", tipo, mensagem }  -> registra o evento e envia ao Telegram (se vinculado)
-//       Todo evento pode trazer event_id (UUID do aparelho), ocorreu_em (ms), fonte, versao_app e payload_versao:
+//       Todo evento pode trazer event_id (UUID do aparelho), ocorreu_em (ms), fonte, confianca, tipo_padrao, via_fila, versao_app e payload_versao:
 //       com o mesmo event_id o reenvio é reconhecido (duplicado: true) e não repete o Telegram nem a linha.
 //       Todo aviso com o link do mapa (coordenadas) sai também com o endereço completo (linha 🏠).
 //   { acao: "localizacao", tipo, mensagem, lat, lon, data?, endereco?, idade_gps_s?, origem?, desconhecido? }
@@ -81,6 +81,12 @@ async function gravarEvento(token: string, corpo: Record<string, unknown>, tipo:
       fonte: fontes.includes(String(corpo.fonte)) ? String(corpo.fonte) : null,
       versao_app: corpo.versao_app ? String(corpo.versao_app).slice(0, 40) : null,
       payload_versao: Number.isFinite(Number(corpo.payload_versao)) ? Number(corpo.payload_versao) : null,
+      // Camada de eventos: tipo padronizado, confiança, se veio da fila do aparelho (sem internet) e o atraso da chegada.
+      tipo_padrao: corpo.tipo_padrao ? String(corpo.tipo_padrao).slice(0, 40) : null,
+      confianca: ["alta", "media", "baixa"].includes(String(corpo.confianca)) ? String(corpo.confianca) : null,
+      sync_status: "synced",
+      via_fila: corpo.via_fila === true,
+      atraso_s: Number.isFinite(quando) && quando > 0 && Date.now() - quando > 30_000 ? Math.round((Date.now() - quando) / 1000) : null,
     }),
   });
   if (!r.ok) console.warn(`civic_eventos: gravação recusada (HTTP ${r.status}) ${await r.text().catch(() => "")}`.slice(0, 300));

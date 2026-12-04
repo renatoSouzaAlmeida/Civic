@@ -73,10 +73,11 @@ object Sincronizacao {
         val fila = fila(ctx)
         val total = fila.sumOf { it.second }
         val ok = if (ultimoOk > 0) "último envio há ${tempo(agora - ultimoOk)}" else "nenhum envio desde que o app abriu"
-        if (total == 0 && falhasSeguidas == 0) return true to "Tudo enviado ($ok)."
+        val desc = Nuvem.obter(ctx).avisosDescartados.let { if (it > 0) " $it aviso(s) descartado(s) por mais de 48 h sem internet." else "" }
+        if (total == 0 && falhasSeguidas == 0) return true to "Tudo enviado ($ok).$desc"
         val prox = proximaTentativaEm(agora).let { if (it > 0) " Nova tentativa em ${(it - agora) / 1000 + 1} s." else "" }
         val itens = fila.joinToString(", ") { "${it.second} ${it.first}" }
-        return false to (if (total > 0) "Na fila: $itens. " else "") + (if (falhasSeguidas > 0) "$falhasSeguidas falha(s) seguida(s) (sem internet?). " else "") + ok + "." + prox
+        return false to (if (total > 0) "Na fila: $itens. " else "") + (if (falhasSeguidas > 0) "$falhasSeguidas falha(s) seguida(s) (sem internet?). " else "") + ok + "." + prox + desc
     }
 
     private fun tempo(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s < 90) "$s s" else if (s < 5400) "${s / 60} min" else "${s / 3600} h" }

@@ -92,7 +92,7 @@ class Geofence private constructor(private val ctx: Context) {
         val hora = java.text.SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(java.util.Date())
         val texto = "📍 ${if (entrou) "Entrou em" else "Saiu de"} ${a.nome} (raio ${a.raioM} m) às $hora" +
             "\n🗺️ https://maps.google.com/?q=%.6f,%.6f".format(Locale.US, l.latitude, l.longitude)
-        if (config.geofenceTelegram) Nuvem.obter(ctx).avisar("geofence", texto) // registra no sino e manda ao Telegram
+        if (config.geofenceTelegram) Nuvem.obter(ctx).avisar("geofence", texto, padrao = if (entrou) "geofence_enter" else "geofence_exit") // registra no sino e manda ao Telegram
         else CentralNotificacoes.obter(ctx).registrar("geofence", texto.lineSequence().first())
         if (config.geofenceFaixa) {
             val alertas = AlertasMotor.obter(ctx)

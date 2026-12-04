@@ -199,6 +199,7 @@ class CaixaPreta private constructor(private val ctx: Context) {
             val linha = JSONObject().put("dispositivo", nuvem.token).put("id", e.id).put("ocorreu_em", iso).put("motivo", o.getString("motivo")).put("detalhe", o.optString("detalhe"))
                 .put("janela_pre_s", o.getInt("pre_s")).put("janela_pos_s", o.getInt("pos_s")).put("amostras", o.getJSONArray("amostras")).put("resumo", o.getJSONObject("resumo"))
                 .put("simulado", o.getString("motivo") == "teste").put("versao_app", versao)
+                .put("tipo_padrao", TiposEvento.caixaPreta(o.getString("motivo")).padrao).put("confianca", TiposEvento.caixaPreta(o.getString("motivo")).confianca).put("fonte", TiposEvento.caixaPreta(o.getString("motivo")).fonte)
                 .put("lat", if (o.has("lat")) o.getDouble("lat") else JSONObject.NULL).put("lon", if (o.has("lon")) o.getDouble("lon") else JSONObject.NULL)
             nuvem.enviarJson("/rest/v1/civic_caixa_preta?on_conflict=dispositivo,id", JSONArray().put(linha).toString(), "resolution=ignore-duplicates") { ok ->
                 if (ok) { o.put("enviado", true); runCatching { File(pasta, "${e.id}.json").writeText(o.toString()) }; principal.post { carregarEventos() } }
