@@ -271,6 +271,12 @@ class Nuvem private constructor(ctx: Context) {
         }
     }
 
+    /**
+     * Envia o relatório semanal agora: e-mail (Resend, template "Seu carro em movimento") e resumo no Telegram.
+     * A resposta traz email (true/false), telegram (true/false), vinculado, viagens e, se não enviou, motivo/erro. Pode levar até ~1 min.
+     */
+    fun enviarRelatorio(dias: Int, aoResponder: (JSONObject?) -> Unit) = funcao(JSONObject().put("acao", "relatorio").put("dias", dias), aoResponder)
+
     fun enviarTeste() = avisar("teste", "🚗 Teste do Civic Renatin: as notificações estão funcionando.", forcar = true)
 
     /**
@@ -340,7 +346,7 @@ class Nuvem private constructor(ctx: Context) {
         fila.execute {
             runCatching { completarEndereco(corpo) }
             val r = if (!garantirCadastro()) null else {
-                val (status, texto) = http("POST", "/functions/v1/civic-notificar", corpo.toString())
+                val (status, texto) = http("POST", "/functions/v1/civic-notificar", corpo.toString(), lerMs = if (corpo.optString("acao") == "relatorio") 75_000 else 15_000)
                 if (status in 200..299) runCatching { JSONObject(texto) }.getOrNull() else null
             }
             // Sem internet na hora: guarda o aviso (estacionamento, alertas, SOS...) e envia quando a conexão voltar.
@@ -451,12 +457,12 @@ class Nuvem private constructor(ctx: Context) {
         }
     }
 
-    private fun http(metodo: String, caminho: String, corpo: String?, extras: Map<String, String> = emptyMap()): Pair<Int, String> =
+    private fun http(metodo: String, caminho: String, corpo: String?, extras: Map<String, String> = emptyMap(), lerMs: Int = 15_000): Pair<Int, String> =
         runCatching {
             val c = URL(URL_SUPABASE + caminho).openConnection() as HttpURLConnection
             c.requestMethod = metodo
             c.connectTimeout = 10_000
-            c.readTimeout = 15_000
+            c.readTimeout = lerMs
             c.setRequestProperty("apikey", CHAVE_PUBLICA)
             c.setRequestProperty("x-civic-token", token)
             c.setRequestProperty("Content-Type", "application/json")

@@ -82,6 +82,10 @@ await fetch("https://api.resend.com/emails", {
 });
 ```
 
+## Botão no launcher
+
+A tela inicial do launcher tem o botão **Enviar relatório** (ícone de envelope). Ele chama a `civic-notificar` (ação `relatorio`, com o token do aparelho), que dispara o resumo semanal por e-mail (`civic-email`) e envia o mesmo resumo em texto ao **Telegram** (se o aparelho estiver vinculado). Períodos: últimos 7 ou 30 dias. A resposta traz `email`, `telegram`, `vinculado`, `viagens`, `motivo` e `erro_email`.
+
 ## Envio automático
 
 - **Resumo semanal:** todo domingo às 19h05 (Brasília), pelo agendamento `civic-email-semanal` (pg_cron).

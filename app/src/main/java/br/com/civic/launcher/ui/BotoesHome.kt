@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -60,6 +61,7 @@ fun BotoesHome(modifier: Modifier = Modifier) {
     var verNotificacoes by remember { mutableStateOf(false) }
     var verAnalise by remember { mutableStateOf(false) }
     var verCamera by remember { mutableStateOf(false) }
+    var verRelatorio by remember { mutableStateOf(false) }
     val escopo = rememberCoroutineScope()
     val total = central.naoLidas + ns.visiveis.size
 
@@ -80,6 +82,11 @@ fun BotoesHome(modifier: Modifier = Modifier) {
             Modifier.size(52.dp).clip(CircleShape).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, CircleShape).toqueSuave { verCamera = true },
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Videocam, "Câmera do carro", tint = Cores.Destaque, modifier = Modifier.size(26.dp)) }
+        // Relatório: envia agora o resumo por e-mail e Telegram.
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, CircleShape).toqueSuave { verRelatorio = true },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Email, "Enviar relatório", tint = Cores.Destaque, modifier = Modifier.size(26.dp)) }
         // Análise geral: um clique lê tudo e grava na nuvem.
         Row(
             Modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, RoundedCornerShape(26.dp))
@@ -96,6 +103,7 @@ fun BotoesHome(modifier: Modifier = Modifier) {
     if (verNotificacoes) ModalNotificacoes { verNotificacoes = false }
     if (verAnalise) ModalAnaliseGeral { verAnalise = false }
     if (verCamera) CameraAoVivo { verCamera = false }
+    if (verRelatorio) ModalRelatorio { verRelatorio = false }
 }
 
 /** Janela escura padrão dos dois modais: título, conteúdo rolável e rodapé. */
@@ -338,5 +346,56 @@ private fun ModalAnaliseGeral(aoFechar: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Envio do relatório do veículo por e-mail e Telegram, na hora: escolhe o período (7 ou 30 dias) e mostra o resultado de cada canal. */
+@Composable
+private fun ModalRelatorio(aoFechar: () -> Unit) {
+    val ctx = LocalContext.current
+    val nuvem = remember { br.com.civic.launcher.Nuvem.obter(ctx) }
+    var dias by remember { mutableStateOf(7) }
+    var enviando by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf<Boolean?>(null) }
+    var telegram by remember { mutableStateOf<Boolean?>(null) }
+    var detalhe by remember { mutableStateOf("") }
+    fun enviar() {
+        enviando = true; email = null; telegram = null; detalhe = ""
+        nuvem.enviarRelatorio(dias) { r ->
+            enviando = false
+            if (r == null) { email = false; telegram = false; detalhe = "Sem conexão com a nuvem. Tente de novo com internet."; return@enviarRelatorio }
+            email = r.optBoolean("email"); telegram = r.optBoolean("telegram")
+            detalhe = listOfNotNull(
+                r.optString("motivo").takeIf { it.isNotBlank() },
+                r.optString("erro_email").takeIf { it.isNotBlank() }?.let { "E-mail: $it" },
+                if (!r.optBoolean("vinculado")) "Telegram ainda não vinculado." else null,
+            ).joinToString("\n")
+        }
+    }
+    JanelaHome(
+        "Enviar relatório", "Resumo do veículo por e-mail e Telegram", Icons.Filled.Email, aoFechar,
+        rodape = { if (!enviando) BotaoPilula("Enviar agora", Icons.Filled.Email) { enviar() } },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(7 to "Últimos 7 dias", 30 to "Últimos 30 dias").forEach { (d, rotulo) ->
+                val ativo = dias == d
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(if (ativo) Cores.Destaque else Cores.Chip).border(1.dp, Cores.ChipBorda, RoundedCornerShape(50))
+                        .toqueSuave { if (!enviando) dias = d }.padding(horizontal = 16.dp, vertical = 10.dp),
+                ) { Text(rotulo, color = if (ativo) Color.White else Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        if (enviando) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(Modifier.size(26.dp), color = Cores.Destaque, strokeWidth = 3.dp)
+            Text("Montando e enviando o relatório… pode levar até 1 minuto.", color = Cores.Texto, fontSize = 15.sp)
+        }
+        listOf("E-mail" to email, "Telegram" to telegram).forEach { (canal, ok) ->
+            if (ok != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Error, null, tint = if (ok) Cores.Ok else Cores.Vermelho, modifier = Modifier.size(22.dp))
+                Text("$canal: " + if (ok) "enviado" else "não enviado", color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (detalhe.isNotBlank()) Text(detalhe, color = Cores.TextoSuave, fontSize = 14.sp)
+        if (email == null && !enviando) Text("Envia o mesmo relatório do domingo: distância, viagens, condução, combustível e saúde do carro.", color = Cores.TextoSuave, fontSize = 14.sp)
     }
 }

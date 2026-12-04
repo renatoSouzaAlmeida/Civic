@@ -352,6 +352,23 @@ async function enviarEmail(assunto: string, html: string): Promise<{ ok: boolean
   return { ok: false, erro: `Resend HTTP ${r.status} ${(await r.text().catch(() => "")).slice(0, 200)}` };
 }
 
+/** Mesmo resumo em texto, para o Telegram. */
+function textoResumo(d: Dados): string {
+  const consNum = d.consMedido ?? d.consReal;
+  const linhas = [
+    `🚗 ${d.nome} · resumo de ${dataCurta(d.desdeMs)} a ${dataCurta(d.fimMs)}`,
+    `📏 ${num(d.km, 0)} km em ${d.viagens.length} viagens · ⏱ ${hm2(d.seg)} ao volante`,
+    d.notaMedia !== null ? `⭐ Nota de condução: ${num(d.notaMedia, 0)}/100` : "",
+    `🛑 Frenagens bruscas ${d.frenagens} · acelerações ${d.aceleracoes} · excessos de velocidade ${d.excessos}`,
+    consNum ? `⛽ Consumo ${num(consNum)} km/l${d.gasto ? ` · gasto R$ ${num(d.gasto, 2)}` : ""}${d.abast ? ` · ${d.abast} abastecimento(s)` : ""}` : (d.gasto ? `⛽ Gasto R$ ${num(d.gasto, 2)}` : ""),
+    d.nivel !== null ? `🛢 Tanque em ${num(d.nivel, 0)}%` : "",
+    d.tensMedia ? `🔋 Bateria ${num(d.tensMedia)} V${d.tempMax ? ` · motor até ${num(d.tempMax, 0)} °C` : ""}` : "",
+    d.totalAlertas ? "⚠️ " + Object.entries(d.conta).map(([k, v]) => `${k} ${v}`).join(", ") : "✅ Nenhum alerta",
+    d.manut.length ? "🔧 Manutenção: " + d.manut.map((m) => `${m.nome}`).join(", ") : "",
+  ];
+  return linhas.filter(Boolean).join("\n");
+}
+
 async function resumoSemanal(dias: number, _testar: boolean) {
   const fim = Date.now(), desde = fim - dias * 86400000;
   const tokens = (await consulta("civic_dispositivos?select=token")).map((a) => String(a.token));
@@ -361,7 +378,7 @@ async function resumoSemanal(dias: number, _testar: boolean) {
   const mostrar = [...d.viagens].sort((a, b) => Number(b.distancia_km) - Number(a.distancia_km)).slice(0, 20);
   await completarEnderecos(mostrar, tokens);
   const r = await enviarEmail(`🚗 ${d.nome} · resumo de ${dataCurta(desde)} a ${dataCurta(fim)} · ${num(d.km, 0)} km`, renderResumo(d));
-  return { enviado: r.ok, emails: r.ok ? 1 : 0, viagens: d.viagens.length, ...(r.erro ? { erro: r.erro } : {}) };
+  return { enviado: r.ok, emails: r.ok ? 1 : 0, viagens: d.viagens.length, texto: textoResumo(d), ...(r.erro ? { erro: r.erro } : {}) };
 }
 
 Deno.serve(async (req) => {
@@ -372,7 +389,7 @@ Deno.serve(async (req) => {
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
   if (corpo.acao === "semanal") {
     const r = await resumoSemanal(Math.min(31, Math.max(1, Number(corpo.dias) || 7)), corpo.testar === true);
-    console.log("resumo semanal:", JSON.stringify(r));
+    console.log("resumo semanal:", JSON.stringify({ ...r, texto: undefined }));
     return json(r);
   }
   if (corpo.acao === "critico") {

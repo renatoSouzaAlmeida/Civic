@@ -4,6 +4,7 @@
 //
 // Ações (POST JSON):
 //   { acao: "info" }                    -> nome do bot e se o aparelho já está vinculado
+//   { acao: "relatorio", dias? }        -> envia o resumo semanal por e-mail e Telegram (botão do launcher)
 //   { acao: "vincular" }                -> procura o código do aparelho nas mensagens do bot e grava o chat
 //   { acao: "enviar", tipo, mensagem }  -> registra o evento e envia ao Telegram (se vinculado)
 //       Todo evento pode trazer event_id (UUID do aparelho), ocorreu_em (ms), fonte, confianca, tipo_padrao, via_fila, versao_app e payload_versao:
@@ -179,6 +180,23 @@ Deno.serve(async (req) => {
   let corpo: Record<string, unknown> = {};
   try { corpo = await req.json(); } catch { /* corpo vazio */ }
   const acao = String(corpo.acao ?? "");
+
+  // Botão "Enviar relatório" do launcher: manda o resumo por e-mail (civic-email) e o mesmo resumo em texto ao Telegram.
+  if (acao === "relatorio") {
+    const dias = Math.min(31, Math.max(1, Number(corpo.dias) || 7));
+    const cfg = await consulta("civic_config?chave=eq.cron_secret&select=valor");
+    const segredo = cfg[0]?.valor;
+    if (!segredo) return resposta({ email: false, telegram: false, vinculado: !!disp.telegram_chat_id, erro_email: "cron_secret ausente" });
+    const r = await fetch(`${URL_BASE}/functions/v1/civic-email`, {
+      method: "POST", headers: { "x-civic-cron": segredo, "Content-Type": "application/json" }, body: JSON.stringify({ acao: "semanal", dias }),
+    });
+    const j = await r.json().catch(() => ({} as Record<string, unknown>));
+    let telegramOk = false;
+    if (BOT && disp.telegram_chat_id && typeof j.texto === "string" && j.texto) {
+      telegramOk = !!(await telegram("sendMessage", { chat_id: disp.telegram_chat_id, text: j.texto }))?.ok;
+    }
+    return resposta({ email: j.enviado === true, telegram: telegramOk, vinculado: !!disp.telegram_chat_id, viagens: j.viagens ?? 0, motivo: j.motivo ?? null, erro_email: j.erro ?? null });
+  }
 
   if (!BOT) return resposta({ configurado: false, erro: "bot do Telegram não configurado (segredo TELEGRAM_BOT_TOKEN)" });
 
