@@ -49,30 +49,50 @@ async function nomeVeiculo(tk: string): Promise<string> {
   return String(d?.nome ?? "").trim() || "Veículo";
 }
 
-// Viagens sem endereço gravado: busca bairro/cidade pelas coordenadas (BigDataCloud, sem chave) e grava de volta na viagem.
+// Viagens sem endereço gravado: busca "rua, bairro, cidade" pelas coordenadas (mesmas fontes do civic-notificar: Nominatim, Photon e
+// BigDataCloud, 3 s cada) e grava de volta na viagem. Falhas vão para o log; sem resposta, o e-mail mostra as coordenadas.
+async function buscarJson(url: string) {
+  const r = await fetch(url, { headers: { "User-Agent": "CivicRenatin/1.2 (resumo semanal)", "Accept-Language": "pt-BR" }, signal: AbortSignal.timeout(3000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return await r.json();
+}
+const junta = (...p: unknown[]) => p.map((x) => String(x ?? "").trim()).filter(Boolean).join(", ");
 async function enderecoCurto(lat: unknown, lon: unknown): Promise<string | null> {
   const la = Number(lat), lo = Number(lon);
-  if (!Number.isFinite(la) || !Number.isFinite(lo) || (la === 0 && lo === 0)) return null;
-  try {
-    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=pt`, { signal: AbortSignal.timeout(4000) });
-    if (!r.ok) return null;
-    const j = await r.json();
-    const bairro = String(j?.locality ?? "").trim(), cidade = String(j?.city ?? "").trim();
-    const t = [bairro, cidade && cidade !== bairro ? cidade : "", j?.principalSubdivisionCode ? String(j.principalSubdivisionCode).split("-").pop() : ""].filter(Boolean).join(", ");
-    return t || null;
-  } catch { return null; }
+  if (!Number.isFinite(la) || !Number.isFinite(lo) || (la === 0 && lo === 0)) { console.warn(`endereço: coordenadas inválidas (${lat}, ${lon})`); return null; }
+  const fontes: [string, () => Promise<string | null>][] = [
+    ["nominatim", async () => { const a = (await buscarJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=pt-BR&lat=${la}&lon=${lo}`))?.address;
+      return a ? junta(a.road ?? a.pedestrian ?? a.neighbourhood, a.suburb ?? a.neighbourhood ?? a.city_district, a.city ?? a.town ?? a.village ?? a.municipality) || null : null; }],
+    ["photon", async () => { const p = (await buscarJson(`https://photon.komoot.io/reverse?lat=${la}&lon=${lo}&limit=1`))?.features?.[0]?.properties;
+      return p ? junta(p.street ?? p.name, p.district ?? p.locality, p.city) || null : null; }],
+    ["bigdatacloud", async () => { const j = await buscarJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=pt`);
+      return junta(j?.locality, j?.city && j.city !== j.locality ? j.city : "") || null; }],
+  ];
+  for (const [nome, f] of fontes) {
+    try { const e = await f(); if (e) return e.slice(0, 120); console.warn(`endereço: ${nome} sem resultado para ${la},${lo}`); }
+    catch (err) { console.warn(`endereço: ${nome} falhou (${err instanceof Error ? err.message : err})`); }
+  }
+  return null;
 }
 async function completarEnderecos(viagens: Linha[]) {
-  const cache = new Map<string, Promise<string | null>>();
-  const busca = (la: unknown, lo: unknown) => { const k = `${Number(la).toFixed(3)},${Number(lo).toFixed(3)}`; if (!cache.has(k)) cache.set(k, enderecoCurto(la, lo)); return cache.get(k)!; };
-  await Promise.all(viagens.map(async (v) => {
+  const cache = new Map<string, string | null>();
+  const limite = Date.now() + 45_000; // não deixa a função passar do tempo
+  const busca = async (la: unknown, lo: unknown) => {
+    const k = `${Number(la).toFixed(3)},${Number(lo).toFixed(3)}`;
+    if (!cache.has(k)) cache.set(k, Date.now() < limite ? await enderecoCurto(la, lo) : null);
+    return cache.get(k) ?? null;
+  };
+  let preenchidos = 0, falhas = 0;
+  for (const v of viagens) { // um de cada vez: o Nominatim aceita 1 consulta por segundo
     const mudou: Linha = {};
-    if (!v.endereco_ini) { const e = await busca(v.lat_ini, v.lon_ini); if (e) { v.endereco_ini = e; mudou.endereco_ini = e; } }
-    if (!v.endereco_fim) { const e = await busca(v.lat_fim, v.lon_fim); if (e) { v.endereco_fim = e; mudou.endereco_fim = e; } }
-    if (Object.keys(mudou).length && v.dispositivo && v.inicio) {
-      await fetch(`${URL_BASE}/rest/v1/civic_viagens?dispositivo=eq.${encodeURIComponent(v.dispositivo)}&inicio=eq.${encodeURIComponent(v.inicio)}`, { method: "PATCH", headers: db, body: JSON.stringify(mudou) }).catch(() => {});
-    }
-  }));
+    if (!v.endereco_ini) { const e = await busca(v.lat_ini, v.lon_ini); if (e) mudou.endereco_ini = e; }
+    if (!v.endereco_fim) { const e = await busca(v.lat_fim, v.lon_fim); if (e) mudou.endereco_fim = e; }
+    Object.assign(v, mudou);
+    if (!Object.keys(mudou).length) continue;
+    const r = await fetch(`${URL_BASE}/rest/v1/civic_viagens?dispositivo=eq.${encodeURIComponent(v.dispositivo)}&inicio=eq.${encodeURIComponent(v.inicio)}`, { method: "PATCH", headers: db, body: JSON.stringify(mudou) }).catch((e) => { console.warn("endereço: gravação falhou", String(e)); return null; });
+    if (r && r.ok) preenchidos++; else { falhas++; if (r) console.warn(`endereço: gravação recusada (HTTP ${r.status}) ${(await r.text().catch(() => "")).slice(0, 150)}`); }
+  }
+  console.log(`endereços: ${preenchidos} viagens atualizadas, ${falhas} falhas na gravação`);
 }
 
 // ---------- template (HTML de e-mail; segue o modelo "Seu carro em movimento") ----------
@@ -113,6 +133,7 @@ const rodape = (txt: string) => `<tr><td style="padding:21px 28px 24px;backgroun
 const corNota = (n: number | null) => (n === null ? "#899598" : n >= 80 ? "#2d6fb7" : n >= 60 ? "#b27613" : "#b42318");
 const dataExtenso = (ms: number) => new Date(ms).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "").toUpperCase();
 const dataCurta = (ms: number) => new Date(ms).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "short" }).replace(/\./g, "");
+const coord = (la: unknown, lo: unknown) => (Number.isFinite(Number(la)) && Number.isFinite(Number(lo)) && Number(la) !== 0 ? `${Number(la).toFixed(4)}; ${Number(lo).toFixed(4)}` : null);
 const hm2 = (s: number) => (s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`);
 
 interface Dados {
@@ -202,8 +223,8 @@ function renderResumo(d: Dados): string {
     return cab + `<tr>
       <td width="26" valign="top" align="center" style="width:26px;${linhaBg}"><div style="width:10px;height:10px;margin:3px auto 0;border-radius:50%;background:${cor};border:3px solid #fff;box-shadow:0 0 0 2px ${cor}">&nbsp;</div></td>
       <td valign="top" style="padding:0 0 ${ultimo ? 0 : 20}px 10px"><div style="color:#8a979b;font-size:11px;line-height:16px;letter-spacing:.6px;font-weight:700">${hora(v.inicio)}${fim ? " → " + fim : ""}${dur ? " · " + dur : ""}</div>
-        <div style="margin-top:4px;color:#14202b;font-size:14px;line-height:19px;font-weight:700">${esc(curto(v.endereco_ini))}</div>
-        <div style="color:#6c7a7d;font-size:12px;line-height:17px">→ ${esc(curto(v.endereco_fim))}</div></td>
+        <div style="margin-top:4px;color:#14202b;font-size:14px;line-height:19px;font-weight:700">${esc(curto(v.endereco_ini ?? coord(v.lat_ini, v.lon_ini)))}</div>
+        <div style="color:#6c7a7d;font-size:12px;line-height:17px">→ ${esc(curto(v.endereco_fim ?? coord(v.lat_fim, v.lon_fim)))}</div></td>
       <td valign="top" align="right" style="padding:0 0 ${ultimo ? 0 : 20}px 8px;white-space:nowrap"><div style="color:#14202b;font-size:16px;line-height:20px;font-weight:700">${num(v.distancia_km)} <span style="font-size:11px;color:#899598;font-weight:400">km</span></div><div style="margin-top:3px;color:${cor};font-size:11px;font-weight:700">${n ? "nota " + n : "sem nota"}</div></td></tr>`;
   }).join("");
   const alerta = d.totalAlertas > 0 || d.manut.length > 0;
