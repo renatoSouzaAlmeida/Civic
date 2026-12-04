@@ -231,16 +231,17 @@ function renderResumo(d: Dados): string {
     const n = Number(v.nota) > 0 ? Number(v.nota) : null;
     const cor = n === null ? "#9aa7ab" : n >= 80 ? "#2d6fb7" : n >= 60 ? "#e0a030" : "#d9534f";
     const ultimo = i === mostrar.length - 1;
-    const cab = diaChave(v.inicio) !== diaAtual ? (diaAtual = diaChave(v.inicio), `<tr><td colspan="3" style="padding:${i ? "14px" : "0"} 0 8px"><div style="display:inline-block;padding:5px 10px;background:#eef3f6;border-radius:99px;color:#5d6b70;font-size:10px;line-height:14px;letter-spacing:1px;font-weight:700">${esc(diaTitulo(v.inicio))}</div></td></tr>`) : "";
+    const cab = diaChave(v.inicio) !== diaAtual ? (diaAtual = diaChave(v.inicio), `<tr><td width="26" align="center" valign="top" style="width:26px">${i ? `<div style="width:2px;height:46px;margin:0 auto;background:#d3dfe2;font-size:0;line-height:0">&nbsp;</div>` : ""}</td><td colspan="2" style="padding:${i ? "11px" : "0"} 0 8px 10px"><div style="display:inline-block;padding:5px 10px;background:#eef3f6;border-radius:99px;color:#5d6b70;font-size:10px;line-height:14px;letter-spacing:1px;font-weight:700">${esc(diaTitulo(v.inicio))}</div></td></tr>`) : "";
     const fim = v.fim ? hora(v.fim) : "";
     const dur = Number(v.duracao_s) > 0 ? hm2(Number(v.duracao_s)) : "";
-    const linhaBg = `background:linear-gradient(#d3dfe2,#d3dfe2) no-repeat center top;background-size:2px ${ultimo ? "12px" : "100%"}`;
+    // Linha do tempo sem background-image (o Gmail remove): marcador + traço em divs de altura fixa; cada viagem ocupa 80 px.
+    const traco = ultimo ? "" : `<div style="width:2px;height:60px;margin:0 auto;background:#d3dfe2;font-size:0;line-height:0">&nbsp;</div>`;
     return cab + `<tr>
-      <td width="26" valign="top" align="center" style="width:26px;${linhaBg}"><div style="width:10px;height:10px;margin:3px auto 0;border-radius:50%;background:${cor};border:3px solid #fff;box-shadow:0 0 0 2px ${cor}">&nbsp;</div></td>
-      <td valign="top" style="padding:0 0 ${ultimo ? 0 : 20}px 10px"><div style="color:#8a979b;font-size:11px;line-height:16px;letter-spacing:.6px;font-weight:700">${hora(v.inicio)}${fim ? " → " + fim : ""}${dur ? " · " + dur : ""}</div>
+      <td width="26" height="80" valign="top" align="center" style="width:26px;height:80px"><div style="width:10px;height:10px;margin:2px auto 2px;border-radius:50%;background:${cor};border:3px solid #fff;box-shadow:0 0 0 2px ${cor}">&nbsp;</div>${traco}</td>
+      <td valign="top" style="padding:0 0 0 10px;height:80px"><div style="color:#8a979b;font-size:11px;line-height:16px;letter-spacing:.6px;font-weight:700">${hora(v.inicio)}${fim ? " → " + fim : ""}${dur ? " · " + dur : ""}</div>
         <div style="margin-top:4px;color:#14202b;font-size:14px;line-height:19px;font-weight:700">${esc(curto(v.endereco_ini ?? coord(v.lat_ini, v.lon_ini)))}</div>
         <div style="color:#6c7a7d;font-size:12px;line-height:17px">→ ${esc(curto(v.endereco_fim ?? coord(v.lat_fim, v.lon_fim)))}</div></td>
-      <td valign="top" align="right" style="padding:0 0 ${ultimo ? 0 : 20}px 8px;white-space:nowrap"><div style="color:#14202b;font-size:16px;line-height:20px;font-weight:700">${num(v.distancia_km)} <span style="font-size:11px;color:#899598;font-weight:400">km</span></div><div style="margin-top:3px;color:${cor};font-size:11px;font-weight:700">${n ? "nota " + n : "sem nota"}</div></td></tr>`;
+      <td valign="top" align="right" style="padding:0 0 0 8px;white-space:nowrap"><div style="color:#14202b;font-size:16px;line-height:20px;font-weight:700">${num(v.distancia_km)} <span style="font-size:11px;color:#899598;font-weight:400">km</span></div><div style="margin-top:3px;color:${cor};font-size:11px;font-weight:700">${n ? "nota " + n : "sem nota"}</div></td></tr>`;
   }).join("");
   const alerta = d.totalAlertas > 0 || d.manut.length > 0;
   const saudeTitulo = alerta ? "Saúde do carro" : "Saúde do carro";
