@@ -72,7 +72,7 @@ class Configuracoes private constructor(ctx: Context) {
         private set
     var cameraSegundos by mutableStateOf(prefs.getInt("camera_segundos", 30))
         private set
- por sensores Bluetooth): desligado até o dono ter os sensores. */
+    /** TPMS (pressão dos pneus por sensores Bluetooth): desligado até o dono ter os sensores. */
     var tpmsAtivo by mutableStateOf(prefs.getBoolean("tpms_ativo", false))
         private set
     /** Pressão ideal dos pneus em psi (Civic G9: 32) e unidade de exibição. */
