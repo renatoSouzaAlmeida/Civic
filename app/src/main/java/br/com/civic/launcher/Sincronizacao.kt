@@ -59,6 +59,16 @@ object Sincronizacao {
         }
     }
 
+    /** Botão "Enviar agora": zera as esperas e tenta subir já tudo o que está na fila (avisos, viagens, caixa-preta, relatórios). */
+    fun enviarAgora(ctx: Context) {
+        canais.values.forEach { it.falhas = 0 }
+        falhasSeguidas = 0
+        runCatching { Nuvem.obter(ctx).reenviarPendentes() }
+        runCatching { ComputadorBordo.obter(ctx).enviarPendentes() }
+        runCatching { CaixaPreta.obter(ctx).enviarPendentes() }
+        runCatching { FilaRelatorios.enviarPendentes(ctx) }
+    }
+
     /** O que está na fila do aparelho esperando para subir: (rótulo, quantidade), só os não vazios. */
     fun fila(ctx: Context): List<Pair<String, Int>> = listOf(
         "pontos do trajeto" to Telemetria.obter(ctx).pontosPendentes(),

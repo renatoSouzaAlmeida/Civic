@@ -104,7 +104,7 @@ fun SecaoStatusApp() {
                 else -> ItemStatus("Nuvem (Supabase)", NivelStatus.Atencao, "Sem resposta desde que o app abriu. Sem internet?")
             }
         )
-        Sincronizacao.resumo(ctx).let { (ok, texto) -> add(ItemStatus("Sincronização", if (ok) NivelStatus.Ok else NivelStatus.Atencao, texto)) }
+        Sincronizacao.resumo(ctx).let { (ok, texto) -> add(ItemStatus("Sincronização", if (ok) NivelStatus.Ok else NivelStatus.Atencao, texto, "Enviar agora") { Sincronizacao.enviarAgora(ctx) }) }
         add(
             when {
                 !nuvem.vinculado -> ItemStatus("Telegram", NivelStatus.Erro, "Não vinculado: em \"Avisos no celular\" envie o código ao bot e toque em Vincular")

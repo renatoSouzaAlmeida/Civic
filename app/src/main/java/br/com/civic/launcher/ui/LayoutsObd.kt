@@ -82,7 +82,17 @@ fun SeletorLayoutObd(obd: ObdMonitor, aoEscolherAdaptador: () -> Unit, modifier:
             }
         }
         pilula(if (obd.estado == EstadoObd.Demonstracao) "Parar demo" else "Demo", Icons.Filled.PlayArrow, obd.estado == EstadoObd.Demonstracao) { obd.alternarDemonstracao() }
-        pilula(if (obd.estado == EstadoObd.Conectado) "Conectado" else "Adaptador", Icons.Filled.Bluetooth, obd.estado == EstadoObd.Conectado, aoEscolherAdaptador)
+        // Estado do adaptador com a idade da última resposta (conectado, sem resposta há X, desconectado), atualizado a cada segundo.
+        val agora by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
+        val calado = obd.estado == EstadoObd.Conectado && obd.ultimaRespostaEm > 0 && agora - obd.ultimaRespostaEm >= 10_000
+        val textoAdaptador = when {
+            calado -> "Sem resposta " + br.com.civic.launcher.obd.QualidadeDados.idade(obd.ultimaRespostaEm, agora)
+            obd.estado == EstadoObd.Conectado -> "Conectado"
+            obd.estado == EstadoObd.Conectando || obd.estado == EstadoObd.Procurando -> "Procurando…"
+            obd.estado == EstadoObd.Desconectado -> "Desconectado"
+            else -> "Adaptador"
+        }
+        pilula(textoAdaptador, Icons.Filled.Bluetooth, obd.estado == EstadoObd.Conectado && !calado, aoEscolherAdaptador)
     }
 }
 
