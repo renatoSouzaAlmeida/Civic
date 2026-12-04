@@ -92,6 +92,39 @@ async function gravarEvento(token: string, corpo: Record<string, unknown>, tipo:
   if (!r.ok) console.warn(`civic_eventos: gravação recusada (HTTP ${r.status}) ${await r.text().catch(() => "")}`.slice(0, 300));
 }
 
+// ---------- e-mail (Resend) só para os eventos críticos: SOS, possível colisão e alerta crítico do motor ----------
+// Segredos: RESEND_API_KEY, EMAIL_DESTINO e, opcional, EMAIL_REMETENTE (padrão: o remetente de teste do Resend, que só entrega no e-mail dono da conta).
+const RESEND = Deno.env.get("RESEND_API_KEY") ?? "";
+const EMAIL_DESTINO = Deno.env.get("EMAIL_DESTINO") ?? "";
+const EMAIL_REMETENTE = Deno.env.get("EMAIL_REMETENTE") ?? "Civic Renatin <onboarding@resend.dev>";
+
+function ehCritico(tipo: string, corpo: Record<string, unknown>, mensagem: string): boolean {
+  if (mensagem.includes("SIMULAÇÃO") || String(corpo.tipo_padrao) === "sos_cancelled") return false;
+  return tipo === "sos" || tipo === "colisao" || (tipo === "alerta_motor" && mensagem.includes("🚨"));
+}
+
+async function emailCritico(token: string, mensagem: string, corpo: Record<string, unknown>) {
+  if (!RESEND || !EMAIL_DESTINO) return;
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+  const quando = Number(corpo.ocorreu_em) > 0 ? new Date(Number(corpo.ocorreu_em)) : new Date();
+  const mapa = mensagem.match(/https:\/\/maps\.google\.com\/\?q=\S+/)?.[0];
+  const texto = mensagem.split("\n").filter((l) => !l.startsWith("🗺️")).map((l) => esc(l)).join("<br>");
+  const titulo = String(corpo.tipo) === "sos" ? "SOS acionado" : String(corpo.tipo) === "colisao" ? "Possível colisão" : "Alerta crítico do motor";
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;background:#e9eef5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 10px"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
+  <tr><td style="background:#b91c1c;border-radius:16px 16px 0 0;padding:22px 24px;color:#fff"><div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.85">Civic Renatin · alerta crítico</div><div style="font-size:26px;font-weight:700;margin-top:4px">🚨 ${esc(titulo)}</div>
+  <div style="font-size:13px;opacity:.9;margin-top:4px">${esc(quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "full", timeStyle: "short" }))}</div></td></tr>
+  <tr><td style="background:#fff;border-radius:0 0 16px 16px;padding:22px 24px;font-size:15px;line-height:1.55">${texto}
+  ${mapa ? `<div style="margin-top:18px"><a href="${esc(mapa)}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Abrir no mapa</a></div>` : ""}
+  <div style="margin-top:18px;font-size:12px;color:#64748b">Aviso automático do launcher. Se for um alarme falso, nada precisa ser feito.</div></td></tr></table></td></tr></table></body></html>`;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: EMAIL_REMETENTE, to: [EMAIL_DESTINO], subject: `🚨 ${titulo} — ${(mensagem.split("\n")[0] ?? "").slice(0, 80)}`, html }),
+  });
+  if (!r.ok) console.warn(`e-mail crítico recusado (HTTP ${r.status}) ${await r.text().catch(() => "")}`.slice(0, 300));
+}
+
 // Endereço completo em todo aviso com coordenadas: se o texto tem o link do mapa e o app ainda não pôs o endereço (linha 🏠),
 // tenta, nesta ordem, OpenStreetMap (Nominatim), Photon e BigDataCloud, cada um com até 3 s. Sem resposta, o aviso sai sem endereço.
 async function buscarJson(url: string, ms = 3000) {
@@ -237,6 +270,7 @@ Deno.serve(async (req) => {
       enviado = !!r?.ok;
     }
     await gravarEvento(token, corpo, tipo, msgFinal, enviado);
+    if (ehCritico(tipo, corpo, mensagem)) await emailCritico(token, msgFinal, corpo).catch((e) => console.warn("e-mail crítico falhou", e));
     return resposta({ enviado, vinculado: !!disp.telegram_chat_id });
   }
 
@@ -262,6 +296,7 @@ Deno.serve(async (req) => {
       enviado = !!r?.ok;
     }
     await gravarEvento(token, corpo, tipo, msgFinal, enviado);
+    if (ehCritico(tipo, corpo, mensagem)) await emailCritico(token, msgFinal, corpo).catch((e) => console.warn("e-mail crítico falhou", e));
     // Só o estacionamento (auto, manual ou simulado pela demonstração) entra no histórico; colisão e uso incomum só avisam.
     if (!["auto", "manual", "simulado"].includes(String(corpo.origem))) return resposta({ enviado, vinculado: !!disp.telegram_chat_id, historico: false });
     // Histórico de estacionamentos (alimenta o dashboard da Casa Tech) na mesma chamada do Telegram.
