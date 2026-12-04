@@ -97,53 +97,56 @@ fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIr
             }
         },
     )
-    if (config.layoutObd in listOf(LayoutObd.EsportivoNovo, LayoutObd.CockpitDigital, LayoutObd.Tecnico, LayoutObd.DirecaoSimples)) {
-        // Mesmo tamanho dos outros layouts: a linha de troca de layout (Layout, Demo e Adaptador) em cima e o layout no espaço abaixo.
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SeletorLayoutObd(obd, { escolhendo = true })
-            Box(Modifier.weight(1f).fillMaxWidth()) { LayoutObdNovo(config.layoutObd, obd, monitor, vel, acoes) }
-        }
-    } else BoxWithConstraints(Modifier.fillMaxSize()) {
-        val largura = maxWidth // lido aqui: dentro da coluna aninhada o Kotlin não deixa ler maxWidth
-        if (dividida) {
-            // Meia tela: cada layout tem a sua versão compacta (mesma cara, reorganizada para caber).
+    Box(Modifier.fillMaxSize()) {
+        if (config.layoutObd in listOf(LayoutObd.EsportivoNovo, LayoutObd.CockpitDigital, LayoutObd.Tecnico, LayoutObd.DirecaoSimples)) {
+            // Mesmo tamanho dos outros layouts: a linha de troca de layout (Layout, Demo e Adaptador) em cima e o layout no espaço abaixo.
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SeletorLayoutObd(obd, { escolhendo = true })
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (config.layoutObd) {
-                        LayoutObd.Atual -> PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxSize(), comInfos = true, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
-                        LayoutObd.Cockpit -> LayoutCockpit(obd, monitor, vel, compacto = true) { vendoFalhas = true }
-                        LayoutObd.Modular, LayoutObd.ModularComandos -> LayoutModular(obd, monitor, vel, compacto = true) { vendoFalhas = true }
-                        else -> {}
-                    }
-                }
+                Box(Modifier.weight(1f).fillMaxWidth()) { LayoutObdNovo(config.layoutObd, obd, monitor, vel, acoes) }
             }
-        } else if (maxWidth >= maxHeight) {
-            if (config.layoutObd == LayoutObd.Atual) {
-                PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxSize(), comInfos = true, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
-                SeletorLayoutObd(obd, { escolhendo = true }, Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp))
-            } else {
-                // Propostas novas: a barra de teste fica numa linha própria, sem cobrir o layout.
+        } else BoxWithConstraints(Modifier.fillMaxSize()) {
+            val largura = maxWidth // lido aqui: dentro da coluna aninhada o Kotlin não deixa ler maxWidth
+            if (dividida) {
+                // Meia tela: cada layout tem a sua versão compacta (mesma cara, reorganizada para caber).
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SeletorLayoutObd(obd, { escolhendo = true })
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (config.layoutObd) {
-                            LayoutObd.Cockpit -> LayoutCockpit(obd, monitor, vel) { vendoFalhas = true }
-                            LayoutObd.ModularComandos -> LayoutModularComandos(obd, monitor, vel) { vendoFalhas = true }
-                            else -> LayoutModular(obd, monitor, vel) { vendoFalhas = true }
+                            LayoutObd.Atual -> PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxSize(), comInfos = true, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
+                            LayoutObd.Cockpit -> LayoutCockpit(obd, monitor, vel, compacto = true) { vendoFalhas = true }
+                            LayoutObd.Modular, LayoutObd.ModularComandos -> LayoutModular(obd, monitor, vel, compacto = true) { vendoFalhas = true }
+                            else -> {}
                         }
                     }
                 }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxWidth().height(largura * 0.46f), comInfos = false, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
-                InfoPainel("Temp. Motor", Icons.Filled.Thermostat, d.tempMotor?.toString(), "°C")
-                InfoPainel("Tensão", Icons.Filled.BatteryChargingFull, d.tensao?.let { "%.1f".format(it) }, "V")
-                InfoPainel("Temp. Admissão", Icons.Filled.AcUnit, d.tempAdmissao?.toString(), "°C")
-                SpotifyPainel(monitor, Modifier.fillMaxWidth().height(110.dp))
+            } else if (maxWidth >= maxHeight) {
+                if (config.layoutObd == LayoutObd.Atual) {
+                    PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxSize(), comInfos = true, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
+                    SeletorLayoutObd(obd, { escolhendo = true }, Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp))
+                } else {
+                    // Propostas novas: a barra de teste fica numa linha própria, sem cobrir o layout.
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SeletorLayoutObd(obd, { escolhendo = true })
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when (config.layoutObd) {
+                                LayoutObd.Cockpit -> LayoutCockpit(obd, monitor, vel) { vendoFalhas = true }
+                                LayoutObd.ModularComandos -> LayoutModularComandos(obd, monitor, vel) { vendoFalhas = true }
+                                else -> LayoutModular(obd, monitor, vel) { vendoFalhas = true }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PainelEsportivo(obd, d, vel, monitor, Modifier.fillMaxWidth().height(largura * 0.46f), comInfos = false, aoVerFalhas = { vendoFalhas = true }) { escolhendo = true }
+                    InfoPainel("Temp. Motor", Icons.Filled.Thermostat, d.tempMotor?.toString(), "°C")
+                    InfoPainel("Tensão", Icons.Filled.BatteryChargingFull, d.tensao?.let { "%.1f".format(it) }, "V")
+                    InfoPainel("Temp. Admissão", Icons.Filled.AcUnit, d.tempAdmissao?.toString(), "°C")
+                    SpotifyPainel(monitor, Modifier.fillMaxWidth().height(110.dp))
+                }
             }
         }
+        ChipIdadeObd(obd, Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 4.dp))
     }
 
     if (escolhendo) DialogoAdaptador(obd, aoAnalisar = { escolhendo = false; abaDiagnostico = 4; vendoFalhas = true }) { escolhendo = false }

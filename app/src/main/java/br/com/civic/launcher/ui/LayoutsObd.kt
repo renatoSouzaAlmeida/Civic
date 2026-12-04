@@ -96,6 +96,29 @@ fun SeletorLayoutObd(obd: ObdMonitor, aoEscolherAdaptador: () -> Unit, modifier:
     }
 }
 
+/**
+ * Idade dos dados do carro, em todos os layouts do OBD (canto superior direito): "Dados atuais · há 2 s" em verde ou
+ * "Dados desatualizados · há 40 s" em âmbar quando o adaptador parou de responder (o valor na tela é o último que chegou).
+ */
+@Composable
+internal fun ChipIdadeObd(obd: ObdMonitor, modifier: Modifier = Modifier) {
+    val agora by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
+    val (texto, cor) = when {
+        obd.estado == EstadoObd.Demonstracao -> "Demonstração (dados simulados)" to Cores.TextoSuave
+        obd.estado != EstadoObd.Conectado -> "Sem dados do carro" to Cores.TextoSuave
+        obd.ultimaRespostaEm == 0L -> "Aguardando a 1ª leitura" to Cores.TextoSuave
+        agora - obd.ultimaRespostaEm >= 10_000 -> "Dados desatualizados · " + br.com.civic.launcher.obd.QualidadeDados.idade(obd.ultimaRespostaEm, agora) to Cores.Amarelo
+        else -> "Dados atuais · " + br.com.civic.launcher.obd.QualidadeDados.idade(obd.ultimaRespostaEm, agora) to Cores.Ok
+    }
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(Cores.Cartao).border(1.dp, cor, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(cor))
+        Text(texto, color = Cores.Texto, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Peças comuns (acabamento: cartões brancos com sombra suave, mostradores com moldura e brilho)
 // ---------------------------------------------------------------------------------------------
