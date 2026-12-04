@@ -92,35 +92,21 @@ async function gravarEvento(token: string, corpo: Record<string, unknown>, tipo:
   if (!r.ok) console.warn(`civic_eventos: gravação recusada (HTTP ${r.status}) ${await r.text().catch(() => "")}`.slice(0, 300));
 }
 
-// ---------- e-mail (Resend) só para os eventos críticos: SOS, possível colisão e alerta crítico do motor ----------
-// Segredos: RESEND_API_KEY, EMAIL_DESTINO e, opcional, EMAIL_REMETENTE (padrão: o remetente de teste do Resend, que só entrega no e-mail dono da conta).
-const RESEND = Deno.env.get("RESEND_API_KEY") ?? "";
-const EMAIL_DESTINO = Deno.env.get("EMAIL_DESTINO") ?? "";
-const EMAIL_REMETENTE = Deno.env.get("EMAIL_REMETENTE") ?? "Civic Renatin <onboarding@resend.dev>";
-
+// ---------- e-mail só para os eventos críticos: SOS, possível colisão e alerta crítico do motor ----------
+// O envio (Resend) e o visual ficam na função civic-email (ação "critico"); aqui só decidimos se o evento é crítico e chamamos.
 function ehCritico(tipo: string, corpo: Record<string, unknown>, mensagem: string): boolean {
   if (mensagem.includes("SIMULAÇÃO") || String(corpo.tipo_padrao) === "sos_cancelled") return false;
   return tipo === "sos" || tipo === "colisao" || (tipo === "alerta_motor" && mensagem.includes("🚨"));
 }
 
-async function emailCritico(token: string, mensagem: string, corpo: Record<string, unknown>) {
-  if (!RESEND || !EMAIL_DESTINO) return;
-  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-  const quando = Number(corpo.ocorreu_em) > 0 ? new Date(Number(corpo.ocorreu_em)) : new Date();
-  const mapa = mensagem.match(/https:\/\/maps\.google\.com\/\?q=\S+/)?.[0];
-  const texto = mensagem.split("\n").filter((l) => !l.startsWith("🗺️")).map((l) => esc(l)).join("<br>");
-  const titulo = String(corpo.tipo) === "sos" ? "SOS acionado" : String(corpo.tipo) === "colisao" ? "Possível colisão" : "Alerta crítico do motor";
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="margin:0;background:#e9eef5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 10px"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
-  <tr><td style="background:#b91c1c;border-radius:16px 16px 0 0;padding:22px 24px;color:#fff"><div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.85">Civic Renatin · alerta crítico</div><div style="font-size:26px;font-weight:700;margin-top:4px">🚨 ${esc(titulo)}</div>
-  <div style="font-size:13px;opacity:.9;margin-top:4px">${esc(quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "full", timeStyle: "short" }))}</div></td></tr>
-  <tr><td style="background:#fff;border-radius:0 0 16px 16px;padding:22px 24px;font-size:15px;line-height:1.55">${texto}
-  ${mapa ? `<div style="margin-top:18px"><a href="${esc(mapa)}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Abrir no mapa</a></div>` : ""}
-  <div style="margin-top:18px;font-size:12px;color:#64748b">Aviso automático do launcher. Se for um alarme falso, nada precisa ser feito.</div></td></tr></table></td></tr></table></body></html>`;
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: EMAIL_REMETENTE, to: [EMAIL_DESTINO], subject: `🚨 ${titulo} — ${(mensagem.split("\n")[0] ?? "").slice(0, 80)}`, html }),
+async function emailCritico(_token: string, mensagem: string, corpo: Record<string, unknown>) {
+  const base = Deno.env.get("SUPABASE_URL")!, chave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const cfg = await (await fetch(`${base}/rest/v1/civic_config?chave=eq.cron_secret&select=valor`, { headers: { apikey: chave, Authorization: `Bearer ${chave}` } })).json().catch(() => []);
+  const segredo = Array.isArray(cfg) ? cfg[0]?.valor : null;
+  if (!segredo) return console.warn("e-mail crítico: cron_secret ausente");
+  const r = await fetch(`${base}/functions/v1/civic-email`, {
+    method: "POST", headers: { "x-civic-cron": segredo, "Content-Type": "application/json" },
+    body: JSON.stringify({ acao: "critico", tipo: String(corpo.tipo ?? ""), mensagem, ocorreu_em: corpo.ocorreu_em }),
   });
   if (!r.ok) console.warn(`e-mail crítico recusado (HTTP ${r.status}) ${await r.text().catch(() => "")}`.slice(0, 300));
 }
