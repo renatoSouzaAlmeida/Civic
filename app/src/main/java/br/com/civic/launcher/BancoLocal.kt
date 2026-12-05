@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
@@ -27,6 +28,8 @@ object BancoLocal {
     }
 
     @Volatile private var ajudante: Ajudante? = null
+    /** Gravações ainda não terminadas: quem lê logo depois de gravar em segundo plano enxerga o valor novo, não o antigo do disco. */
+    private val emEspera = ConcurrentHashMap<String, String>()
     private val escritor = Executors.newSingleThreadExecutor { r -> Thread(r, "banco-local").apply { isDaemon = true } }
 
     private fun db(ctx: Context): SQLiteDatabase =
@@ -37,6 +40,7 @@ object BancoLocal {
      * de lá. Qualquer erro devolve uma lista vazia (o app segue funcionando sem a fila).
      */
     fun ler(ctx: Context, chave: String, prefs: android.content.SharedPreferences? = null, chavePrefs: String = chave): JSONArray {
+        emEspera[chave]?.let { t -> runCatching { return JSONArray(t) } }
         runCatching {
             db(ctx).rawQuery("SELECT valor FROM fila WHERE chave = ?", arrayOf(chave)).use { c ->
                 if (c.moveToFirst()) return JSONArray(c.getString(0))
@@ -53,14 +57,16 @@ object BancoLocal {
     fun gravar(ctx: Context, chave: String, lista: JSONArray) {
         val texto = lista.toString()
         val app = ctx.applicationContext
-        escritor.execute { runCatching { escrever(app, chave, texto) } }
+        emEspera[chave] = texto
+        escritor.execute { runCatching { escrever(app, chave, texto) }; emEspera.remove(chave, texto) }
     }
 
     /** Grava e só volta quando estiver no disco (para o que não pode se perder se a central apagar logo em seguida). */
     fun gravarAgora(ctx: Context, chave: String, lista: JSONArray) {
         val texto = lista.toString()
         val app = ctx.applicationContext
-        runCatching { escritor.submit { runCatching { escrever(app, chave, texto) } }.get() }
+        emEspera[chave] = texto
+        runCatching { escritor.submit { runCatching { escrever(app, chave, texto) }; emEspera.remove(chave, texto) }.get() }
     }
 
     private fun escrever(ctx: Context, chave: String, texto: String) {

@@ -367,8 +367,8 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     }
 
     private fun enfileirar(o: JSONObject) {
-        val fila = runCatching { JSONArray(prefs.getString("fila_nuvem", "[]")) }.getOrDefault(JSONArray())
-        fila.put(o); prefs.edit().putString("fila_nuvem", fila.toString()).commit() // commit: grava já, a central pode apagar
+        val fila = BancoLocal.ler(ctx, "viagens_fila_nuvem", prefs, "fila_nuvem")
+        fila.put(o); BancoLocal.gravarAgora(ctx, "viagens_fila_nuvem", fila) // grava já, a central pode apagar
         enviarPendentes()
     }
 
@@ -399,7 +399,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     /** Envia as viagens que ainda não subiram (sem internet ficam na fila; chamado também pela telemetria a cada 30 s). */
     fun enviarPendentes() {
         if (enviando) return
-        val fila = runCatching { JSONArray(prefs.getString("fila_nuvem", "[]")) }.getOrDefault(JSONArray())
+        val fila = BancoLocal.ler(ctx, "viagens_fila_nuvem", prefs, "fila_nuvem")
         if (fila.length() == 0) return
         val nuvem = Nuvem.obter(ctx)
         // Mesmos campos em todas as linhas (nulos quando faltam), senão o banco recusa o lote com erro 400.
@@ -415,9 +415,9 @@ class ComputadorBordo private constructor(private val ctx: Context) {
             principal.post {
                 enviando = false
                 if (ok) {
-                    val atual2 = runCatching { JSONArray(prefs.getString("fila_nuvem", "[]")) }.getOrDefault(JSONArray())
+                    val atual2 = BancoLocal.ler(ctx, "viagens_fila_nuvem", prefs, "fila_nuvem")
                     val resto = JSONArray(); for (i in n until atual2.length()) resto.put(atual2.get(i))
-                    prefs.edit().putString("fila_nuvem", resto.toString()).apply()
+                    BancoLocal.gravar(ctx, "viagens_fila_nuvem", resto)
                     if (resto.length() > 0) enviarPendentes()
                 }
             }
@@ -446,7 +446,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
 
     private fun carregar() {
         runCatching {
-            val arr = JSONArray(prefs.getString("historico", "[]"))
+            val arr = BancoLocal.ler(ctx, "viagens_historico", prefs, "historico")
             for (i in 0 until arr.length()) historico.add(deJson(arr.getJSONObject(i)))
         }
         // Viagem que estava em andamento quando o app foi fechado: continua se foi há pouco, senão encerra.
@@ -462,7 +462,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     private fun gravarHistorico() {
         val arr = JSONArray()
         historico.forEach { arr.put(paraJson(it)) }
-        prefs.edit().putString("historico", arr.toString()).apply()
+        BancoLocal.gravar(ctx, "viagens_historico", arr)
     }
 
     private fun paraJson(v: Viagem) = JSONObject().put("ini", v.inicio).put("fim", v.fim).put("km", v.distanciaKm)

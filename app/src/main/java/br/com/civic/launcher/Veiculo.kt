@@ -61,6 +61,7 @@ enum class SituacaoManutencao(val rotulo: String) { SemRegistro("Sem registro"),
  */
 class Veiculo private constructor(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("veiculo", Context.MODE_PRIVATE)
+    private val appCtx = ctx.applicationContext
     private val nuvem = Nuvem.obter(ctx)
 
     val abastecimentos = mutableStateListOf<Abastecimento>()
@@ -297,7 +298,7 @@ class Veiculo private constructor(ctx: Context) {
 
     private fun carregar() {
         runCatching {
-            val arr = JSONArray(prefs.getString("abastecimentos", "[]"))
+            val arr = BancoLocal.ler(appCtx, "veiculo_abastecimentos", prefs, "abastecimentos")
             for (k in 0 until arr.length()) {
                 val o = arr.getJSONObject(k)
                 abastecimentos.add(
@@ -313,7 +314,7 @@ class Veiculo private constructor(ctx: Context) {
             }
         }
         val salvos = runCatching {
-            val arr = JSONArray(prefs.getString("manutencao", "[]"))
+            val arr = BancoLocal.ler(appCtx, "veiculo_manutencao", prefs, "manutencao")
             (0 until arr.length()).map { arr.getJSONObject(it) }.associateBy { it.getString("id") }
         }.getOrDefault(emptyMap())
         // Plano padrão do Civic G9 1.8 (uso severo/urbano). Os registros salvos preenchem o último feito, os intervalos e a data de edição;
@@ -346,7 +347,7 @@ class Veiculo private constructor(ctx: Context) {
                 .put("ue", it.atualizadoEm)
                 .also { o -> it.nivelAntes?.let { v -> o.put("na", v) }; it.nivelDepois?.let { v -> o.put("nd", v) } })
         }
-        prefs.edit().putString("abastecimentos", arr.toString()).apply()
+        BancoLocal.gravar(appCtx, "veiculo_abastecimentos", arr)
     }
 
     private fun gravarManutencao() {
@@ -358,7 +359,7 @@ class Veiculo private constructor(ctx: Context) {
             m.ultimaData?.let { o.put("data", it) }
             arr.put(o)
         }
-        prefs.edit().putString("manutencao", arr.toString()).apply()
+        BancoLocal.gravar(appCtx, "veiculo_manutencao", arr)
     }
 
     companion object {

@@ -33,6 +33,7 @@ data class PrecoAnp(val local: String, val fonte: String, val semanaInicio: Stri
 class Nuvem private constructor(ctx: Context) {
     private val app = ctx.applicationContext
     private val prefs = ctx.getSharedPreferences("nuvem", Context.MODE_PRIVATE)
+    private val appCtx = ctx.applicationContext
     private val fila = Executors.newSingleThreadExecutor()
     private val principal = Handler(Looper.getMainLooper())
     private val central = CentralNotificacoes.obter(ctx)
@@ -409,13 +410,13 @@ class Nuvem private constructor(ctx: Context) {
 
     // ---------- fila de avisos sem internet ----------
 
-    private fun lerFilaAvisos(): JSONArray = runCatching { JSONArray(prefs.getString("fila_avisos", "[]")) }.getOrDefault(JSONArray())
+    private fun lerFilaAvisos(): JSONArray = BancoLocal.ler(appCtx, "avisos_fila", prefs, "fila_avisos")
 
     private fun guardarPendente(corpo: JSONObject) {
         val a = lerFilaAvisos()
         a.put(JSONObject().put("c", corpo).put("t", System.currentTimeMillis()))
         val n = JSONArray(); for (i in maxOf(0, a.length() - 30) until a.length()) n.put(a.get(i))
-        prefs.edit().putString("fila_avisos", n.toString()).apply()
+        BancoLocal.gravar(appCtx, "avisos_fila", n)
     }
 
     /** Avisos descartados por ficarem mais de 48 h sem conseguir subir (sync_status = failed). */
@@ -443,7 +444,7 @@ class Nuvem private constructor(ctx: Context) {
                 Sincronizacao.resultado("avisos", ok)
                 if (!ok) { parou = true; restantes.put(item) }
             }
-            prefs.edit().putString("fila_avisos", restantes.toString()).apply()
+            BancoLocal.gravar(appCtx, "avisos_fila", restantes)
         }
     }
 

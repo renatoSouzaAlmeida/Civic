@@ -1,5 +1,6 @@
 package br.com.civic.launcher.obd
 
+import br.com.civic.launcher.BancoLocal
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -55,7 +56,7 @@ class SaudeBateria private constructor(private val ctx: Context) {
 
     init {
         runCatching {
-            val arr = JSONArray(prefs.getString("partidas", "[]"))
+            val arr = BancoLocal.ler(ctx, "bateria_partidas", prefs, "partidas")
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 partidas.add(Partida(o.getLong("d"), o.getDouble("r").toFloat(), o.getDouble("m").toFloat(),
@@ -133,7 +134,7 @@ class SaudeBateria private constructor(private val ctx: Context) {
             p.carga?.let { o.put("c", it.toDouble()) }
             arr.put(o)
         }
-        prefs.edit().putString("partidas", arr.toString()).apply()
+        BancoLocal.gravar(ctx, "bateria_partidas", arr)
     }
 
     companion object {

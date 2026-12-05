@@ -1,5 +1,6 @@
 package br.com.civic.launcher.obd
 
+import br.com.civic.launcher.BancoLocal
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import br.com.civic.launcher.Nuvem
@@ -21,7 +22,7 @@ class HistoricoFalhas private constructor(private val ctx: Context) {
 
     init {
         runCatching {
-            val arr = JSONArray(prefs.getString("itens", "[]"))
+            val arr = BancoLocal.ler(ctx, "falhas_itens", prefs, "itens")
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 itens.add(RegistroFalha(o.getString("c"), o.getLong("p"), o.getLong("u"), o.optBoolean("pend")))
@@ -56,7 +57,7 @@ class HistoricoFalhas private constructor(private val ctx: Context) {
     private fun gravar() {
         val arr = JSONArray()
         itens.take(50).forEach { arr.put(JSONObject().put("c", it.codigo).put("p", it.primeiraVez).put("u", it.ultimaVez).put("pend", it.pendente)) }
-        prefs.edit().putString("itens", arr.toString()).apply()
+        BancoLocal.gravar(ctx, "falhas_itens", arr)
     }
 
     companion object {

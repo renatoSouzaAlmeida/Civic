@@ -202,11 +202,11 @@ class LocalEstacionamento private constructor(private val ctx: Context) {
     }
 
     /** Vagas já usadas (as últimas 80), para aprender os lugares de costume. */
-    private fun vagas(): JSONArray = runCatching { JSONArray(prefs.getString("vagas", "[]")) }.getOrDefault(JSONArray())
+    private fun vagas(): JSONArray = BancoLocal.ler(ctx, "estacionamento_vagas", prefs, "vagas")
     private fun guardarVaga(lat: Double, lon: Double, t: Long) {
         val a = vagas(); a.put(JSONObject().put("lat", lat).put("lon", lon).put("t", t))
         val n = JSONArray(); for (i in maxOf(0, a.length() - 80) until a.length()) n.put(a.get(i))
-        prefs.edit().putString("vagas", n.toString()).apply()
+        BancoLocal.gravar(ctx, "estacionamento_vagas", n)
     }
     private fun vagaDesconhecida(lat: Double, lon: Double): Boolean {
         val a = vagas()
