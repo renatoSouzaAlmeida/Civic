@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         inicioMs = SystemClock.elapsedRealtime()
+        br.com.civic.launcher.obd.PerfilVeiculo.iniciar(this)
         // O OBD é o que mais demora para ficar pronto: começa a conectar antes de montar o resto.
         obd = ObdMonitor.obter(this)
         obd.iniciar()

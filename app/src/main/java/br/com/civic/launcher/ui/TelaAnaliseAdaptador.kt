@@ -136,7 +136,7 @@ fun TelaAnaliseAdaptador(obd: ObdMonitor) {
                         ).border(1.dp, Cores.Borda, androidx.compose.foundation.shape.CircleShape),
                     )
                     Column(Modifier.weight(1f)) {
-                        val nota = if (r != null && br.com.civic.launcher.obd.RegrasCivicG9.regras[s] == r) "identificado (padrão Honda): só falta testar" else r?.let { avaliacao[it.texto] }
+                        val nota = if (r != null && br.com.civic.launcher.obd.PerfilVeiculo.regras[s] == r) "identificado (padrão Honda): só falta testar" else r?.let { avaliacao[it.texto] }
                         Text(
                             s.rotulo + when { conferido -> "  ✓ conferido"; errado -> "  ✗ errado"; nota != null -> "  · $nota"; else -> "" },
                             color = when { conferido -> Cores.Ok; errado -> Cores.Vermelho; nota == "provável" || nota?.startsWith("identificado") == true -> Cores.Destaque; else -> Cores.Texto },
@@ -314,7 +314,7 @@ private fun TesteSinalAoVivo(obd: ObdMonitor, alvo: br.com.civic.launcher.obd.Si
                 // aparecer em 2 leituras seguidas (uma leitura isolada pode ser ruído).
                 if (d !== ultimaLeitura[0]) {
                     ultimaLeitura[0] = d
-                    todos.filter { it !in toleradas && (it in br.com.civic.launcher.obd.RegrasCivicG9.regras || it in confiaveis) }.forEach { o ->
+                    todos.filter { it !in toleradas && (it in br.com.civic.launcher.obd.PerfilVeiculo.regras || it in confiaveis) }.forEach { o ->
                         val v = estadoSinal(d, o)
                         if (v != null && inicial[o] != null && v != inicial[o]) { seguidas[o] = (seguidas[o] ?: 0) + 1; if ((seguidas[o] ?: 0) >= 2) outros[o] = v } else seguidas[o] = 0
                     }

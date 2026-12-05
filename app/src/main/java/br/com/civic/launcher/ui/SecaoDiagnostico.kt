@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +26,16 @@ fun SecaoDiagnosticoAvancado(obd: ObdMonitor) {
     val d = obd.dados
 
     dg.situacao?.let { Text(it, color = Cores.Destaque, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+
+    Secao("Veículo (perfil)") {
+        var perfil by remember { mutableStateOf(br.com.civic.launcher.obd.PerfilVeiculo.atual) }
+        Text("O perfil diz ao app o que esse carro sabe informar. Troque para \"OBD-II genérico\" em outro carro: os sinais da carroceria do Civic (setas, luzes, câmbio) ficam desligados.", color = Cores.TextoSuave, fontSize = 13.sp)
+        br.com.civic.launcher.obd.PerfilVeiculo.Perfil.entries.forEach { p ->
+            TextButton(onClick = { br.com.civic.launcher.obd.PerfilVeiculo.selecionar(ctx, p); perfil = p }) {
+                Text((if (p == perfil) "✓ " else "") + p.rotulo + " — " + p.descricao, fontSize = 15.sp)
+            }
+        }
+    }
 
     Secao("Freeze frame (dados no instante da falha)") {
         if (dg.freezeFrames.isEmpty()) Text("Nenhum ainda. É guardado automaticamente quando surge um código de falha novo.", color = Cores.TextoSuave, fontSize = 14.sp)

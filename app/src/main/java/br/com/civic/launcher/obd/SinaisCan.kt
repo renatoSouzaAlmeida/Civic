@@ -100,7 +100,7 @@ class MapaCan private constructor(ctx: Context) {
 
     init {
         // Sinais conhecidos do Civic G9: entram (ou substituem uma regra aprendida diferente, que perde a marcação).
-        val trocar = RegrasCivicG9.regras.filter { (s, r) -> regras[s] != r }
+        val trocar = PerfilVeiculo.regras.filter { (s, r) -> regras[s] != r }
         if (trocar.isNotEmpty()) {
             regras = regras + trocar
             confirmados = confirmados - trocar.keys; errados = errados - trocar.keys
@@ -108,7 +108,7 @@ class MapaCan private constructor(ctx: Context) {
         }
         // Candidatas (uma vez): entram no lugar de uma regra aprendida ainda não conferida, e a marca de errado anterior sai.
         if (!prefs.getBoolean("candidatas_2", false)) {
-            val novas = RegrasCivicG9.candidatas.filter { (s, _) -> s !in confirmados }
+            val novas = PerfilVeiculo.candidatas.filter { (s, _) -> s !in confirmados }
             regras = regras + novas
             errados = errados - novas.keys
             gravar(); gravarMarcas()
@@ -123,7 +123,7 @@ class MapaCan private constructor(ctx: Context) {
     /** Regras novas do aprendizado: a que mudou perde a confirmação (precisa conferir de novo). */
     fun definirTodas(novas: Map<SinalCan, RegraCan>) {
         // Os sinais conhecidos e as candidatas em uso não são trocados pelo aprendizado.
-        val protegidas = RegrasCivicG9.regras.keys + RegrasCivicG9.candidatas.filter { (s, r) -> regras[s] == r }.keys
+        val protegidas = PerfilVeiculo.regras.keys + PerfilVeiculo.candidatas.filter { (s, r) -> regras[s] == r }.keys
         val novasUteis = novas.filterKeys { it !in protegidas }
         val mudaram = novasUteis.filter { (s, r) -> regras[s] != r }.keys
         // Regra aprendida antes que o aprendizado não propõe mais (e que ninguém conferiu) sai: era ruído.
@@ -135,7 +135,7 @@ class MapaCan private constructor(ctx: Context) {
     /** Resultado do teste ao vivo: confere (passa a valer) ou errado (sai). */
     fun conferir(sinal: SinalCan, ok: Boolean) {
         if (ok) { confirmados = confirmados + sinal; errados = errados - sinal }
-        else { confirmados = confirmados - sinal; errados = errados + sinal; if (sinal !in RegrasCivicG9.regras) { regras = regras - sinal; gravar() } }
+        else { confirmados = confirmados - sinal; errados = errados + sinal; if (sinal !in PerfilVeiculo.regras) { regras = regras - sinal; gravar() } }
         gravarMarcas()
     }
     /** Novo teste guiado: começa sem marcas de errado. */

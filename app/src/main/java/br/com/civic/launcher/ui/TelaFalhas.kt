@@ -50,6 +50,7 @@ fun TelaDiagnostico(obd: ObdMonitor, abaInicial: Int = 0, aoVoltar: () -> Unit) 
                     Aba("Mistura", Icons.Filled.Tune),
                     Aba("Saúde", Icons.Filled.CheckCircle),
                     Aba("Análise", Icons.Filled.Search),
+                    Aba("Assistente", Icons.Filled.CheckCircle),
                 ),
                 aba, Modifier.weight(1f),
             ) { aba = it }
@@ -60,7 +61,8 @@ fun TelaDiagnostico(obd: ObdMonitor, abaInicial: Int = 0, aoVoltar: () -> Unit) 
                 1 -> TelaBateria(obd)
                 2 -> TelaMistura(obd)
                 3 -> TelaSaude(obd)
-                else -> TelaAnaliseAdaptador(obd)
+                4 -> TelaAnaliseAdaptador(obd)
+                else -> TelaAssistente(obd)
             }
         }
     }

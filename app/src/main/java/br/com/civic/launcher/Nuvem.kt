@@ -215,6 +215,14 @@ class Nuvem private constructor(ctx: Context) {
     }
 
     /** POST genérico de linhas (JSON) numa tabela civic_*; devolve true se o servidor aceitou. Sem internet = false. */
+    /** Pergunta ao assistente mecânico (função civic-assistente). Devolve (status HTTP, corpo) na thread da tela; -1 = sem internet. */
+    fun perguntarAssistente(corpo: String, aoTerminar: (Int, String) -> Unit) {
+        fila.execute {
+            val (status, texto) = if (garantirCadastro()) http("POST", "/functions/v1/civic-assistente", corpo, lerMs = 45_000) else -1 to ""
+            principal.post { aoTerminar(status, texto) }
+        }
+    }
+
     fun enviarJson(caminho: String, corpo: String, prefer: String, aoTerminar: (Boolean) -> Unit) {
         val canal = Sincronizacao.canalDe(caminho)
         // Tentativas graduais: canal que falhou há pouco espera (o dado continua na fila do aparelho).

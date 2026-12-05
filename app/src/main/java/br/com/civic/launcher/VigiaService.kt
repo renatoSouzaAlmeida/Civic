@@ -99,6 +99,7 @@ class VigiaService : Service() {
             }
         }.isSuccess
         if (!ok) runCatching { startForeground(ID, n) }
+        br.com.civic.launcher.obd.PerfilVeiculo.iniciar(this)
         ativo = true
         // Processo recriado (a central fecha os apps ao desligar a chave): se a tela apagou há mais de 1 min e agora está acesa,
         // é o carro sendo ligado: abre o launcher. Se a tela ainda está apagada, guarda a hora para o próximo "tela acesa".

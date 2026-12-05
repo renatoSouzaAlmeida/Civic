@@ -402,7 +402,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
 
     private fun pareceNome(nome: String?): Boolean {
         val n = nome.orEmpty().lowercase()
-        return listOf("veepeak", "obd", "elm", "vlink", "v-link", "vgate", "icar").any { n.contains(it) }
+        return AdaptadoresConhecidos.parece(n)
     }
 
     private var ultimaBusca = 0L
@@ -1169,7 +1169,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         enviar("ATCRA$id", 2_000)
         escrever("ATMA")
         // Mensagens lentas (porta, cinto: ≈1 por segundo) precisam de mais tempo para aparecer.
-        Thread.sleep(if (id in RegrasCivicG9.lentas) maxOf(ms, lentoMs) else ms)
+        Thread.sleep(if (id in PerfilVeiculo.lentas) maxOf(ms, lentoMs) else ms)
         val texto = synchronized(trava) { resposta.toString() }
         escrever("")
         aguardar(2_000)
@@ -1208,7 +1208,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         val ids = regras.values.map { it.id }.filter { it.length == 3 }.distinct()
         if (ids.isEmpty()) return d0
         val prioritarios = ids.filter { it == "294" }
-        val lentos = ids.filter { it in RegrasCivicG9.lentas }
+        val lentos = ids.filter { it in PerfilVeiculo.lentas }
         val rodizio = ids.filter { it !in prioritarios && it !in lentos }
         var d = d0
         entrarModoSinais()
@@ -1240,7 +1240,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         var descoberta = escutarCan(3_000, onze = true, nativo = false)
         if (descoberta.isEmpty()) descoberta = escutarCan(3_000, onze = true, nativo = false) // uma segunda chance
         // As mensagens lentas (cinto e porta) nem sempre aparecem na descoberta de 3 s: sempre entram na leitura filtrada.
-        val conhecidos = (descoberta.keys + MapaCan.obter(ctx).regras.values.map { it.id } + RegrasCivicG9.lentas + idsVistos).filter { it.length == 3 }.distinct().sorted().take(60)
+        val conhecidos = (descoberta.keys + MapaCan.obter(ctx).regras.values.map { it.id } + PerfilVeiculo.lentas + idsVistos).filter { it.length == 3 }.distinct().sorted().take(60)
         idsVistos += descoberta.keys.filter { it.length == 3 }
         val filtrado = escutarFiltrado(conhecidos, 300)
         val r = HashMap<String, List<IntArray>>()
