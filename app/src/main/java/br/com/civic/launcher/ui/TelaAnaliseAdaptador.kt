@@ -254,7 +254,7 @@ private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (
     br.com.civic.launcher.obd.SinalCan.MarchaR -> "Com o pé no freio, coloque em R"
     br.com.civic.launcher.obd.SinalCan.MarchaN -> "Com o pé no freio, coloque em N"
     br.com.civic.launcher.obd.SinalCan.MarchaD -> "Com o pé no freio, coloque em D"
-    br.com.civic.launcher.obd.SinalCan.MarchaS -> "Com o pé no freio, coloque em S"
+    br.com.civic.launcher.obd.SinalCan.MarchaS -> "Pé no freio: de D, passe a alavanca para S (o S só se alcança passando por P, R, N e D)"
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> "Ligue o AR-CONDICIONADO (luz do A/C acesa)"
     br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte o botão do PILOTO AUTOMÁTICO (luz CRUISE acesa)"
     br.com.civic.launcher.obd.SinalCan.Alerta -> "Ligue o PISCA-ALERTA"

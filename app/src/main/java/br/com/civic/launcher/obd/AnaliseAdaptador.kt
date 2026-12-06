@@ -28,7 +28,7 @@ enum class PassoAnalise(val chave: String, val rotulo: String, val instrucao: St
     MarchaR("marcha_r", "Marcha R", "Com o pé no freio, coloque em R (ré)."),
     MarchaN("marcha_n", "Marcha N", "Com o pé no freio, coloque em N (neutro)."),
     MarchaD("marcha_d", "Marcha D", "Com o pé no freio, coloque em D."),
-    MarchaS("marcha_s", "Marcha S", "Com o pé no freio, coloque em S (esportivo) e capture."),
+    MarchaS("marcha_s", "Marcha S", "Pé no freio: passe por P, R, N e D (o S só se alcança de D, sem capturar nesses) e, parado em D, vá para S. Capture SÓ quando a alavanca estiver no S."),
     MarchaP("marcha_p", "Volta ao P", "Com o pé no freio, volte para P."),
     Porta("porta", "Porta aberta", "Abra a porta do motorista."),
     Cinto("cinto", "Cinto", "Afivele o cinto do motorista."),
