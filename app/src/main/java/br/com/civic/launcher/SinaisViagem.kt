@@ -16,6 +16,7 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
     private var setaEsqEm = 0L; private var setaDirEm = 0L; private var alertaEm = 0L
     private var primeira = 0L
     private var vsaAntes = false
+    private var pedalSoma = 0.0; private var pedalN = 0; private var pedalFundoAntes = false
     private var pilotoAntes = false; private var freioAntes = false; private var altoAntes = false; private var marchaAntes: Char? = null; private var portaDesde = 0L; private var portaAvisada = false
     private var cargaSoma = 0.0; private var cargaN = 0; private var acelSoma = 0.0; private var acelN = 0
     private var stftSoma = 0.0; private var stftN = 0; private var ltftSoma = 0.0; private var ltftN = 0
@@ -63,6 +64,15 @@ class SinaisViagem(private val j: JSONObject = JSONObject()) {
         // ---- Freio
         if (d.freio != null) { disponivel("freio")
             if (d.freio) { soma("freio_ms", dt); if (!freioAntes) mais1("freadas") }; freioAntes = d.freio }
+        // ---- Pedal do acelerador (ao lado do freio): tempo pisado (acima de 5%), pico, média e vezes em que foi fundo (80% ou mais)
+        d.pedal?.let { p -> disponivel("pedal")
+            if (p > 5) soma("pedal_pisado_ms", dt)
+            max("pedal_max_pct", p)
+            pedalSoma += p; pedalN++; j.put("pedal_medio_pct", Math.round(pedalSoma / pedalN))
+            val fundo = p >= 80
+            if (fundo && !pedalFundoAntes) mais1("pedal_fundo_vezes"); pedalFundoAntes = fundo
+            // Pisou no pedal e no freio ao mesmo tempo (pé nos dois): sinal de condução brusca ou de erro de pé.
+            if (p > 10 && d.freio == true) soma("pedal_e_freio_ms", dt) }
         // ---- Marcha
         d.marcha?.let { m -> disponivel("marcha")
             soma("marcha_${m.lowercaseChar()}_ms", dt)

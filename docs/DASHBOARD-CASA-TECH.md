@@ -145,6 +145,7 @@ Cada viagem traz `sinais` (JSON) com o que o OBD e os sinais aprendidos no teste
 - **Faróis:** `farol_baixo_s`, `farol_alto_s`, `farol_alto_vezes`, `lanterna_s`, `andando_sem_farol_s`.
 - **Segurança:** `sem_cinto_s` (motorista andando sem cinto), `porta_aberta_andando`.
 - **Ar-condicionado e piloto automático:** `ar_condicionado_s`, `piloto_automatico_s`, `piloto_automatico_vezes`.
+- **Pedal do acelerador (06/12/2026, ao lado do freio; OBD, PID 0149 ou, sem ele, a borboleta 0111):** `pedal_pisado_s` (tempo com o pedal acima de 5%), `pedal_max_pct`, `pedal_medio_pct`, `pedal_fundo_vezes` (vezes com 80% ou mais) e `pedal_e_freio_s` (tempo com os dois pés ao mesmo tempo, pedal acima de 10%). `disponiveis` traz `pedal` quando foi lido. Mostrar junto do freio na análise de condução.
 - **Freio e câmbio:** `freadas`, `freio_s`, `marcha_p_s`, `marcha_r_s`, `marcha_n_s`, `marcha_d_s`, `re_vezes`, `trocas_marcha`.
 - **Motor:** `temp_motor_max`/`temp_motor_min`, `temp_admissao_max`, `tensao_min_ligado`, `tensao_max`, `tanque_inicio_pct`/`tanque_fim_pct`, `carga_media_pct`, `acelerador_medio_pct`/`acelerador_max_pct`, `stft_medio`, `ltft_medio`, `map_max_kpa`, `codigos_falha`, `luz_injecao`.
 - `disponiveis`: lista dos sinais que o carro informou nessa viagem (o que não estiver nela não foi medido).

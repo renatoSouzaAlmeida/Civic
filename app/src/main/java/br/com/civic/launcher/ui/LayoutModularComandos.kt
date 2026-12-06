@@ -111,6 +111,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                     Tile("Freio", d.freio, mapeado(SinalCan.Freio), conferido(SinalCan.Freio), "PISADO", "solto", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.Stop, null, tint = c, modifier = m)
                     }
+                    TilePedal(d.pedal ?: d.acelerador, Modifier.weight(1f).fillMaxHeight())
                     Tile("Cinto", d.cinto, mapeado(SinalCan.Cinto), conferido(SinalCan.Cinto), "AFIVELADO", "solto", false, Modifier.weight(1f).fillMaxHeight()) { c, m ->
                         Icon(Icons.Filled.EventSeat, null, tint = c, modifier = m)
                     }
@@ -167,6 +168,7 @@ fun LayoutModularComandos(obd: ObdMonitor, monitor: MediaMonitor, vel: Float, ao
                 Contador("Setas à direita", s.optInt("setas_direita"), viagem != null)
                 Contador("Pisca-alerta", s.optInt("pisca_alerta_vezes"), viagem != null)
                 Contador("Freadas", s.optInt("freadas"), viagem != null)
+                Contador("Acelerador a fundo", s.optInt("pedal_fundo_vezes"), viagem != null)
                 Text("Só entram os sinais já conferidos.", color = Cores.TextoSuave, fontSize = 12.sp)
             }
             SpotifyGrande(monitor, Modifier.weight(1.1f).fillMaxWidth().cartaoSuave(RoundedCornerShape(20.dp)).padding(10.dp))
@@ -200,6 +202,26 @@ private fun MiniLeitura(titulo: String, icone: ImageVector, valor: String, unida
  * Um comando do carro: ícone, nome e estado. Verde quando ligado; cinza quando desligado; esmaecido sem leitura; "não mapeado"
  * quando o app ainda não identificou a mensagem do carro para esse comando.
  */
+@Composable
+/** Pedal do acelerador ao lado do freio: barra que enche de 0 a 100 % (dado do OBD, lido a toda volta com esta tela aberta). */
+private fun TilePedal(pct: Int?, modifier: Modifier) {
+    val forma = RoundedCornerShape(18.dp)
+    val ativo = (pct ?: 0) > 5
+    val cor = when { pct == null -> Cores.TextoSuave.copy(alpha = 0.45f); pct >= 80 -> Cores.Amarelo; ativo -> Cores.Ok; else -> Cores.TextoSuave }
+    Column(
+        modifier.clip(forma).background(if (ativo) cor.copy(alpha = 0.16f) else Cores.Chip)
+            .border(if (ativo) 2.dp else 1.dp, if (ativo) cor else Cores.ChipBorda, forma).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(width = 36.dp, height = 36.dp).clip(RoundedCornerShape(8.dp)).background(Cores.ChipBorda.copy(alpha = 0.5f)), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(((pct ?: 0).coerceIn(0, 100)) / 100f).background(cor))
+        }
+        Text("Acelerador", color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(if (pct == null) "sem leitura" else "$pct %", color = if (ativo) cor else Cores.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("pedal · OBD", color = Cores.TextoSuave, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
 @Composable
 private fun Tile(
     titulo: String, estado: Boolean?, mapeado: Boolean, conferido: Boolean,

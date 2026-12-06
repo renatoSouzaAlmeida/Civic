@@ -35,6 +35,8 @@ data class DadosObd(
     val carga: Int? = null,
     val tempAdmissao: Int? = null,
     val acelerador: Int? = null,
+    /** Pedal do acelerador, 0 a 100 % (PID 0149 se o carro informar; senão a posição da borboleta, PID 0111). Lido a toda volta com a tela de comandos aberta. */
+    val pedal: Int? = null,
     val falhas: Int? = null,
     val luzMotor: Boolean = false,
     val codigos: List<String> = emptyList(),
@@ -783,11 +785,19 @@ class ObdMonitor private constructor(private val ctx: Context) {
             falhasRpm = if (rpmLido == null) falhasRpm + 1 else 0
             d = d.copy(rpm = rpmLido ?: if (falhasRpm < 3) d.rpm else 0)
             consultar("010D")?.firstOrNull()?.let { d = d.copy(velocidade = it) }
+            // Pedal do acelerador a toda volta com a tela de comandos aberta (muda rápido; o pé vai e volta em frações de segundo).
+            if (leituraAoVivo && suportados != null) {
+                val pid49 = suporta(0x49)
+                consultar(if (pid49) "0149" else "0111")?.firstOrNull()?.let { v ->
+                    val pct = v * 100 / 255
+                    d = if (pid49) d.copy(pedal = pct) else d.copy(pedal = pct, acelerador = pct)
+                }
+            }
             // Com a tela de comandos aberta, as leituras pesadas do motor ficam mais espaçadas: o tempo vai para os sinais (setas).
             if (ciclo % (if (leituraAoVivo) 8 else 4) == 0) {
                 consultar("0105")?.firstOrNull()?.let { d = d.copy(tempMotor = it - 40) }
                 consultar("0104")?.firstOrNull()?.let { d = d.copy(carga = it * 100 / 255) }
-                consultar("0111")?.firstOrNull()?.let { d = d.copy(acelerador = it * 100 / 255) }
+                consultar("0111")?.firstOrNull()?.let { d = d.copy(acelerador = it * 100 / 255, pedal = d.pedal ?: (it * 100 / 255)) }
                 consultar("010F")?.firstOrNull()?.let { d = d.copy(tempAdmissao = it - 40) }
                 if (suportados == null) suportados = lerSuportados()
                 if (suporta(0x0B)) consultar("010B")?.firstOrNull()?.let { d = d.copy(map = it) }
@@ -1438,6 +1448,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 carga = (20 + onda * 45).toInt(),
                 tempAdmissao = 34,
                 acelerador = (8 + onda * 30).toInt(),
+                pedal = (8 + onda * 30).toInt(),
                 falhas = demoCodigos.size,
                 codigos = demoCodigos,
                 codigosPendentes = demoPendentes,
