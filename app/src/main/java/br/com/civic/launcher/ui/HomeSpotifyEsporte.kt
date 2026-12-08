@@ -69,7 +69,7 @@ private val NeonVerde = Color(0xFF22E58B)
 fun HomeSpotifyEsporte(monitor: MediaMonitor, sensores: Sensores, obd: ObdMonitor) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         SpotifyCapaTotal(monitor, Modifier.weight(1f).fillMaxHeight())
-        Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PainelVeiculoEsporte(sensores, obd, Modifier.weight(1.6f).fillMaxWidth())
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 CartaoClima(sensores.clima, Modifier.weight(1f).fillMaxHeight())
@@ -196,12 +196,12 @@ private fun PainelVeiculoEsporte(sensores: Sensores, obd: ObdMonitor, modifier: 
         // Velocidade, rpm com luzes de troca de marcha e situação do carro.
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${vel.toInt()}", color = Cores.Texto, fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
+                Text("${vel.toInt()}", color = Cores.Texto, fontSize = 80.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
                 Text("km/h", color = destaque, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(d.rpm?.toString() ?: "—", color = Cores.Texto, fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
+                    Text(d.rpm?.toString() ?: "—", color = Cores.Texto, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
                     Text("RPM", color = destaque, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 LuzesRpm(d.rpm ?: 0)
@@ -218,12 +218,12 @@ private fun PainelVeiculoEsporte(sensores: Sensores, obd: ObdMonitor, modifier: 
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Cores.Borda))
-        // Todas as leituras que o carro está informando, em fileiras de até 6.
+        // Todas as leituras que o carro está informando, em fileiras de até 4.
         Column(Modifier.fillMaxWidth().weight(1.15f), verticalArrangement = Arrangement.SpaceEvenly) {
-            itens.chunked(6).forEach { fileira ->
+            itens.chunked(4).forEach { fileira ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     fileira.forEach { l -> TileLeitura(l, Modifier.weight(1f)) }
-                    repeat(6 - fileira.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(4 - fileira.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

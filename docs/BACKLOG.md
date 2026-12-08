@@ -527,3 +527,5 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 ## Reserva de combustível (08/12/2026)
 - [x] **Sinalização de reserva** (`obd/Reserva.kt`): o app avisa quando o carro entra na reserva — voz, Telegram/sino (`reserva`, no máx. 1 a cada 2 h) e ícone amarelo "Reserva" no topo da Home. Fontes: (1) o aviso do próprio carro (2 pontinhos + luz), lido do CAN **depois que o teste guiado aprender** o novo passo "Reserva de combustível" (capture só quando o aviso acender de verdade, com motor ligado e em P); (2) enquanto isso, o nível do tanque pelo OBD (PID 012F) abaixo de 12 % por 10 s, se o carro informar. Sai da reserva quando o aviso apaga ou o nível passa de 18 % por 30 s.
 - [ ] **Validar no carro:** na primeira reserva, abrir Análise do adaptador e capturar o passo "Reserva de combustível"; depois reabastecer e conferir que o ícone some.
+
+- [x] **Início "Spotify + Esportivo" com o Spotify em 50 % da tela** (08/12/2026; antes 1/3). O painel esportivo ficou na outra metade, com leituras em fileiras de 4 e fontes um pouco menores.
