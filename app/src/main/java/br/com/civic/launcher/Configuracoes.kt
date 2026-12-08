@@ -14,7 +14,7 @@ enum class LayoutObd(val rotulo: String) {
 }
 /** Como o modo Direção funciona: painel flutuante sobre o mapa (padrão) ou tela dividida (mapa de um lado, cockpit do outro). */
 enum class ModoDirecao(val rotulo: String) { Flutuante("Painel flutuante"), Dividido("Tela dividida") }
-enum class LayoutHome(val rotulo: String) { Padrao("Padrão"), Caixas("Caixas"), Painel("Painel"), Ousada("Ousada"), Esportiva("Esportiva"), NovaLinha("Nova linha") }
+enum class LayoutHome(val rotulo: String) { Padrao("Padrão"), Caixas("Caixas"), Painel("Painel"), Ousada("Ousada"), Esportiva("Esportiva"), NovaLinha("Nova linha"), SpotifyEsporte("Spotify + Esportivo") }
 
 /** Modelo do menu: B = barra fina embaixo; D = dock flutuante no centro. */
 enum class EstiloMenu(val rotulo: String) { Barra("Barra fina"), Dock("Dock flutuante") }

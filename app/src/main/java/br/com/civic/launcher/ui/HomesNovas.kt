@@ -57,7 +57,7 @@ private fun consumoNovo(d: DadosObd, ctx: android.content.Context): String =
 
 /** Chips "Farol ligado" e "Setas desligadas" (usam as luzes-espia do OBD). */
 @Composable
-private fun LuzesCarro(d: DadosObd, modifier: Modifier = Modifier, tamanho: Int = 15) {
+internal fun LuzesCarro(d: DadosObd, modifier: Modifier = Modifier, tamanho: Int = 15) {
     val seta = when {
         d.alerta == true -> "Pisca-alerta ligado"; d.setaEsquerda == true -> "Seta à esquerda"; d.setaDireita == true -> "Seta à direita"; else -> "Setas desligadas"
     }
@@ -74,7 +74,7 @@ private fun LuzesCarro(d: DadosObd, modifier: Modifier = Modifier, tamanho: Int 
 
 /** Cartão "Navegação · Abrir aplicativo": Maps e Waze (o escolhido vira o mapa preferido), com Casa/Trabalho e Iniciar direção se pedido. */
 @Composable
-private fun CartaoNavegacaoApps(modifier: Modifier, comFavoritos: Boolean = false) {
+internal fun CartaoNavegacaoApps(modifier: Modifier, comFavoritos: Boolean = false) {
     val ctx = LocalContext.current
     val config = remember { Configuracoes.obter(ctx) }
     Column(modifier.cartaoSuave().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
