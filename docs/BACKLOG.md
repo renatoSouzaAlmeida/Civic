@@ -529,3 +529,8 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 - [ ] **Validar no carro:** na primeira reserva, abrir Análise do adaptador e capturar o passo "Reserva de combustível"; depois reabastecer e conferir que o ícone some.
 
 - [x] **Início "Spotify + Esportivo" com o Spotify em 50 % da tela** (08/12/2026; antes 1/3). O painel esportivo ficou na outra metade, com leituras em fileiras de 4 e fontes um pouco menores.
+
+## Quilometragem e tempo da viagem (pedido do dono em 08/12/2026)
+- [x] **Distância e tempo subcontados:** o computador de bordo cortava cada intervalo entre amostras do OBD em 5 s, mas a volta de leituras do OBD leva de 1 a 10 s, então perdia parte do km e do tempo em movimento. Agora aceita até 20 s com OBD vivo e integra pela média das velocidades (trapézio). O ajuste "igualar ao painel do carro" também vale para o km (o odômetro do painel marca a mais, como o velocímetro); consumo e alertas seguem com o valor real.
+- [x] **GPS parado:** velocidade abaixo de 4 km/h vira 0 (o GPS oscilava até 7 km/h com o carro parado) e a velocidade do GPS só vale por 5 s sem novo fix.
+- [ ] **Validar no carro:** comparar a viagem do app com o hodômetro parcial do painel (zerar os dois no mesmo ponto) e ajustar o percentual em Config. se preciso.

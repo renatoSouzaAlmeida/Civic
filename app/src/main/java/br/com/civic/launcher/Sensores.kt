@@ -48,6 +48,8 @@ class Sensores(context: Context) {
     private val ctx = context.applicationContext
 
     var velocidadeKmh by mutableStateOf<Float?>(null)
+    /** Quando o GPS informou a velocidade (elapsedRealtime): depois de 5 s sem fix o valor deixa de valer. */
+    var velocidadeEm = 0L
         private set
     var conectividade by mutableStateOf(ConectividadeUi())
         private set
@@ -73,7 +75,9 @@ class Sensores(context: Context) {
         override fun onLocationChanged(local: Location) {
             if (!br.com.civic.launcher.obd.QualidadeMovimento.gps(local)) return // fix impossível: descartado e contado
             ultimaLocalizacao = local
-            velocidadeKmh = if (local.hasSpeed()) local.speed * 3.6f else null
+            // Zona morta: parado, o GPS oscila entre 1 e 7 km/h; abaixo de 4 km/h vale zero.
+            velocidadeKmh = if (local.hasSpeed()) (local.speed * 3.6f).let { if (it < 4f) 0f else it } else null
+            velocidadeEm = android.os.SystemClock.elapsedRealtime()
             ComputadorBordo.obter(ctx).amostraGps(velocidadeKmh)
             LocalEstacionamento.obter(ctx).registrarPosicao(local) // guarda o último sinal de GPS
             Telemetria.obter(ctx).posicao(local)

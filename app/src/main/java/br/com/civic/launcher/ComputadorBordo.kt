@@ -102,6 +102,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
     private var acelPct: Int? = null
     private var tempMotor: Int? = null
     private var ultimoPonto = 0L
+    private var velAnterior = 0f
     private var passoSerieMs = 10_000L
 
     private val verificador = object : Runnable {
@@ -256,12 +257,19 @@ class ComputadorBordo private constructor(private val ctx: Context) {
             rpmAltoAtivo = false; excessoAtivo = false
         }
         // Integra a distância; lacunas grandes (sem sinal) não contam para não inventar km.
-        val dt = (agora - ultimaAmostra).coerceIn(0, 5_000)
-        val km = if (andando) vel * dt / 3_600_000.0 else 0.0
+        // O OBD manda uma amostra a cada 1–10 s (a volta de leituras é longa): um corte em 5 s perdia até 40 % do km e do tempo.
+        // Com OBD vivo, aceita intervalos de até 20 s e usa a média entre a velocidade anterior e a atual (trapézio).
+        val dt = (agora - ultimaAmostra).coerceIn(0, if (comObd) 20_000 else 5_000)
+        val velMedia = (vel + velAnterior) / 2f
+        val andou = andando || velAnterior >= 3f
+        velAnterior = vel
+        val kmReal = if (andou) velMedia * dt / 3_600_000.0 else 0.0
+        // O odômetro do painel marca a mais que a velocidade real: o mesmo ajuste de Config. ("igualar ao painel") vale para o km.
+        val km = kmReal * (1.0 + br.com.civic.launcher.obd.VelocidadeVeiculo.ajustePct / 100.0)
         v = v.copy(
             fim = agora,
             distanciaKm = v.distanciaKm + km,
-            emMovimentoMs = v.emMovimentoMs + if (andando) dt else 0,
+            emMovimentoMs = v.emMovimentoMs + if (andou) dt else 0,
             velMaxima = maxOf(v.velMaxima, vel.toInt()),
             rpmMaximo = maxOf(v.rpmMaximo, rpm),
             comObd = v.comObd || comObd,
@@ -296,7 +304,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         }
         // Consumo da viagem (só com OBD): litros = km / (km/l instantâneo).
         val ci = consumoInst
-        if (comObd && ci != null && ci > 1f && km > 0) v = v.copy(consKm = v.consKm + km, consLitros = v.consLitros + km / ci)
+        if (comObd && ci != null && ci > 1f && kmReal > 0) v = v.copy(consKm = v.consKm + kmReal, consLitros = v.consLitros + kmReal / ci)
         ultimaAmostra = agora
         if (andando || ligado) ultimaAtividade = agora
         atual = v
