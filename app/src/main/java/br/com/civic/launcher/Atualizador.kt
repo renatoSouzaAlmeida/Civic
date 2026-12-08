@@ -40,6 +40,10 @@ class Atualizador(private val ctx: Context) {
     var situacao by mutableStateOf(SituacaoVersao.Verificando)
         private set
 
+    /** Motivo da última falha ao verificar/baixar (mostrado ao lado da versão para não ficar mudo). */
+    var erro by mutableStateOf<String?>(null)
+        private set
+
     private val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
     private val codigoAtual = PackageInfoCompat.getLongVersionCode(info)
     val versaoAtual: String = info.versionName ?: "?"
@@ -52,39 +56,54 @@ class Atualizador(private val ctx: Context) {
         if (ocupado || estado is EstadoAtualizacao.Pronta) return
         ocupado = true
         situacao = SituacaoVersao.Verificando
+        erro = null
         thread(name = "atualizador") {
             try {
                 buscarEBaixar()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Sem internet (garagem) ou repositório inacessível: tenta de novo na próxima abertura.
-                publicarSituacao(SituacaoVersao.Indisponivel)
+                falhar("${e.javaClass.simpleName}: ${e.message.orEmpty().take(60)}")
             } finally {
                 ocupado = false
             }
         }
     }
 
+    private fun falhar(msg: String) { principal.post { if (estado is EstadoAtualizacao.Baixando) estado = EstadoAtualizacao.Nenhuma; erro = msg; situacao = SituacaoVersao.Indisponivel } }
+
+    /** Plano B sem a API (limite de consultas/bloqueio): a página "latest" redireciona para a tag mais nova. */
+    private fun versaoPeloRedirecionamento(): Pair<Long, String>? {
+        val c = abrir("https://github.com/$REPO/releases/latest").apply { instanceFollowRedirects = false }
+        val tag = c.getHeaderField("Location")?.substringAfterLast("/tag/", "") ?: return null
+        val n = tag.removePrefix("build-").toLongOrNull() ?: return null
+        return n to tag
+    }
+
     private fun buscarEBaixar() {
-        val resposta = abrir("https://api.github.com/repos/$REPO/releases/latest")
-        if (resposta.responseCode != 200) {
-            publicarSituacao(SituacaoVersao.Indisponivel)
-            return
+        val codigo: Long
+        val url: String
+        val versao: String
+        val resposta = runCatching { abrir("https://api.github.com/repos/$REPO/releases/latest") }.getOrNull()
+        if (resposta != null && resposta.responseCode == 200) {
+            val json = JSONObject(resposta.inputStream.bufferedReader().use { it.readText() })
+            codigo = json.getString("tag_name").removePrefix("build-").toLongOrNull() ?: run { falhar("tag inválida"); return }
+            var u: String? = null
+            val assets = json.getJSONArray("assets")
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (a.getString("name") == "Civic-Renatin.apk") u = a.getString("browser_download_url")
+            }
+            url = u ?: run { falhar("release sem APK"); return }
+            versao = json.optString("name", "build $codigo")
+        } else {
+            val (n, tag) = versaoPeloRedirecionamento() ?: run { falhar("sem acesso ao GitHub (${resposta?.responseCode ?: "rede"})"); return }
+            codigo = n; versao = "build $n"
+            url = "https://github.com/$REPO/releases/download/$tag/Civic-Renatin.apk"
         }
-        val json = JSONObject(resposta.inputStream.bufferedReader().use { it.readText() })
-        val codigo = json.getString("tag_name").removePrefix("build-").toLongOrNull() ?: return
         if (codigo <= codigoAtual) {
             publicarSituacao(SituacaoVersao.Atualizado)
             return
         }
-
-        val assets = json.getJSONArray("assets")
-        var url: String? = null
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            if (a.getString("name") == "Civic-Renatin.apk") url = a.getString("browser_download_url")
-        }
-        url ?: return
-        val versao = json.optString("name", "build $codigo")
 
         val pasta = File(ctx.cacheDir, "atualizacoes").apply { mkdirs() }
         val destino = File(pasta, "civic-$codigo.apk")
@@ -93,7 +112,7 @@ class Atualizador(private val ctx: Context) {
             pasta.listFiles()?.forEach { it.delete() }
             val temp = File(pasta, "civic-$codigo.tmp")
             abrir(url).inputStream.use { entrada -> temp.outputStream().use { entrada.copyTo(it) } }
-            temp.renameTo(destino)
+            if (!temp.renameTo(destino)) { falhar("não salvou o APK"); return }
         }
         arquivoPronto = destino
         publicar(EstadoAtualizacao.Pronta(versao, versao))

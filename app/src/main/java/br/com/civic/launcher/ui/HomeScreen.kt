@@ -210,6 +210,8 @@ private fun Versao(atualizador: Atualizador, compacto: Boolean) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text("v${atualizador.versaoAtual}", color = cor, fontSize = tamanho, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (atualizador.situacao == SituacaoVersao.Verificando && e !is EstadoAtualizacao.Pronta) Text("verificando…", color = Cores.TextoSuave, fontSize = tamanho)
+        atualizador.erro?.let { Text("sem atualizar: $it", color = laranjaSuave, fontSize = tamanho, maxLines = 1) }
         icone?.let { Icon(it, if (it == Icons.Filled.Sync) "Atualização disponível" else "Versão em dia", tint = cor, modifier = Modifier.size(if (compacto) 14.dp else 18.dp)) }
     }
 }
