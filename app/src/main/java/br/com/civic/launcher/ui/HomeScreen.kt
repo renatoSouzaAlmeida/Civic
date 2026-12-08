@@ -147,6 +147,11 @@ private fun BarraTopo(sensores: Sensores, atualizador: Atualizador, obd: ObdMoni
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Versao(atualizador, compacto)
+                val reserva = remember { br.com.civic.launcher.obd.Reserva.obter(ctx) }
+                if (reserva.ativa) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.LocalGasStation, "Reserva de combustível", tint = Cores.Amarelo, modifier = Modifier.size(26.dp))
+                    if (!compacto) Text("Reserva", color = Cores.Amarelo, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
                 // Verde = lendo o carro; azul = demonstração; amarelo = conectando; cinza = sem adaptador.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val corObd = when (obd.estado) {

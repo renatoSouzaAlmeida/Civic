@@ -80,6 +80,8 @@ data class DadosObd(
     /** Botão ECON (modo econômico) ligado e botão VSA OFF acionado (controle de estabilidade desligado). */
     val econ: Boolean? = null,
     val vsaOff: Boolean? = null,
+    /** Aviso de reserva de combustível (os 2 pontinhos e a luz no painel), aprendido pelo teste guiado. */
+    val reserva: Boolean? = null,
     /** Posição da alavanca: 'P', 'R', 'N', 'D' ou 'S'. */
     val marcha: Char? = null,
 )
@@ -123,6 +125,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
                 dg.marchaLenta(novo.rpm, novo.velocidade, novo.tempMotor)
                 dg.tempCambio = novo.tempCambio
             }
+            br.com.civic.launcher.obd.Reserva.obter(ctx).amostra(novo, demo)
             br.com.civic.launcher.AbastecimentoAuto.obter(ctx).amostra(novo.nivelCombustivel, novo.rpm, demonstracao = demo, velocidade = novo.velocidade)
         }
     private val alertas = AlertasMotor.obter(ctx)
@@ -1314,7 +1317,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
             farolAlto = ativo(SinalCan.FarolAlto) ?: d.farolAlto, freio = ativo(SinalCan.Freio) ?: d.freio,
             cinto = estavel(SinalCan.Cinto, ativo(SinalCan.Cinto), d.cinto), porta = estavel(SinalCan.Porta, ativo(SinalCan.Porta), d.porta), marcha = marcha,
             arCondicionado = ativo(SinalCan.ArCondicionado) ?: d.arCondicionado,
-            econ = ativo(SinalCan.Econ) ?: d.econ, vsaOff = ativo(SinalCan.VsaOff) ?: d.vsaOff,
+            econ = ativo(SinalCan.Econ) ?: d.econ, vsaOff = ativo(SinalCan.VsaOff) ?: d.vsaOff, reserva = ativo(SinalCan.Reserva) ?: d.reserva,
         )
     }
 

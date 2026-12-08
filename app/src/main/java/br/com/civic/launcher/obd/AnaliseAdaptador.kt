@@ -39,6 +39,7 @@ enum class PassoAnalise(val chave: String, val rotulo: String, val instrucao: St
     VsaAtivo("vsa_ativo", "VSA ativo", "Deixe o VSA ATIVO (normal, sem a luz VSA OFF no painel) e capture."),
     VsaDesligado("vsa_desligado", "VSA desligado", "Segure o botão VSA OFF até acender a luz VSA OFF no painel e capture. Depois aperte de novo para religar."),
     Cruzeiro("cruzeiro", "Piloto automático", "Aperte o botão principal do piloto automático (CRUISE MAIN): a luz CRUISE acende no painel."),
+    Reserva("reserva", "Reserva de combustível", "SÓ quando o carro avisar que entrou na reserva (os 2 pontinhos no marcador e o aviso de baixo combustível acesos): capture. Não dá para provocar; faça na hora em que acontecer, com o motor ligado e em P."),
 }
 
 /**

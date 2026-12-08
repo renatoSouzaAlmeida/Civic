@@ -39,6 +39,8 @@ object AprendizadoCan {
         Spec(SinalCan.VsaOff, listOf(PassoAnalise.VsaDesligado), setOf(PassoAnalise.VsaDesligado), false, contra = setOf(PassoAnalise.VsaAtivo)),
         // Piloto automático (botão principal): desligado em todos os outros passos.
         Spec(SinalCan.Piloto, listOf(PassoAnalise.Cruzeiro), setOf(PassoAnalise.Cruzeiro), false),
+        // Reserva: compara com a Base (tanque normal, aviso apagado).
+        Spec(SinalCan.Reserva, listOf(PassoAnalise.Reserva), setOf(PassoAnalise.Reserva), false, contra = setOf(PassoAnalise.Base)),
         // P: todos os passos foram feitos em P, menos R, N e D.
         Spec(SinalCan.MarchaP, listOf(PassoAnalise.Base, PassoAnalise.MarchaP),
             PassoAnalise.entries.toSet() - setOf(PassoAnalise.MarchaR, PassoAnalise.MarchaN, PassoAnalise.MarchaD, PassoAnalise.MarchaS), false),

@@ -237,6 +237,7 @@ internal fun estadoSinal(d: br.com.civic.launcher.obd.DadosObd, s: br.com.civic.
     br.com.civic.launcher.obd.SinalCan.Piloto -> d.pilotoAutomatico
     br.com.civic.launcher.obd.SinalCan.Alerta -> d.alerta
     br.com.civic.launcher.obd.SinalCan.Econ -> d.econ
+    br.com.civic.launcher.obd.SinalCan.Reserva -> d.reserva
     br.com.civic.launcher.obd.SinalCan.VsaOff -> d.vsaOff
 }
 
@@ -258,6 +259,7 @@ private fun comandoLigar(s: br.com.civic.launcher.obd.SinalCan): String = when (
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> "Ligue o AR-CONDICIONADO (luz do A/C acesa)"
     br.com.civic.launcher.obd.SinalCan.Piloto -> "Aperte o botão do PILOTO AUTOMÁTICO (luz CRUISE acesa)"
     br.com.civic.launcher.obd.SinalCan.Alerta -> "Ligue o PISCA-ALERTA"
+    br.com.civic.launcher.obd.SinalCan.Reserva -> "Só acontece com a reserva de verdade (aviso de baixo combustível aceso)"
     br.com.civic.launcher.obd.SinalCan.Econ -> "Aperte o botão ECON (a luz verde da folha acende no painel)"
     br.com.civic.launcher.obd.SinalCan.VsaOff -> "Segure o botão VSA OFF até acender a luz VSA OFF no painel"
 }
@@ -396,6 +398,7 @@ private fun passosDe(s: br.com.civic.launcher.obd.SinalCan): List<PassoAnalise> 
     br.com.civic.launcher.obd.SinalCan.MarchaS -> listOf(PassoAnalise.MarchaS)
     br.com.civic.launcher.obd.SinalCan.ArCondicionado -> listOf(PassoAnalise.ArDesligado, PassoAnalise.ArLigado)
     br.com.civic.launcher.obd.SinalCan.Piloto -> listOf(PassoAnalise.Cruzeiro)
+    br.com.civic.launcher.obd.SinalCan.Reserva -> listOf(PassoAnalise.Base, PassoAnalise.Reserva)
     br.com.civic.launcher.obd.SinalCan.Econ -> listOf(PassoAnalise.EconDesligado, PassoAnalise.EconLigado)
     br.com.civic.launcher.obd.SinalCan.VsaOff -> listOf(PassoAnalise.VsaAtivo, PassoAnalise.VsaDesligado)
 }

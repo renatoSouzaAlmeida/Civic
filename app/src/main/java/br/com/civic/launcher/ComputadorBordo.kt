@@ -157,6 +157,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
             arCondicionado = bruto.arCondicionado.takeIf { c(br.com.civic.launcher.obd.SinalCan.ArCondicionado) },
             neblina = bruto.neblina.takeIf { c(br.com.civic.launcher.obd.SinalCan.Neblina) },
             econ = bruto.econ.takeIf { c(br.com.civic.launcher.obd.SinalCan.Econ) },
+            reserva = bruto.reserva.takeIf { c(br.com.civic.launcher.obd.SinalCan.Reserva) },
             vsaOff = bruto.vsaOff.takeIf { c(br.com.civic.launcher.obd.SinalCan.VsaOff) },
             pilotoAutomatico = bruto.pilotoAutomatico.takeIf { c(br.com.civic.launcher.obd.SinalCan.Piloto) },
         )

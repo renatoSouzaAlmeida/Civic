@@ -523,3 +523,7 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 
 ## Atualização que não aparecia (08/12/2026)
 - [x] **Atualizador:** falha ao baixar deixava o estado "Baixando" para sempre (o toque na versão não fazia nada) e erros eram mudos. Agora o estado volta ao normal, a tela mostra "verificando…" e o motivo da falha ao lado da versão, e, se a API do GitHub falhar (limite/bloqueio), usa a página `releases/latest` como plano B.
+
+## Reserva de combustível (08/12/2026)
+- [x] **Sinalização de reserva** (`obd/Reserva.kt`): o app avisa quando o carro entra na reserva — voz, Telegram/sino (`reserva`, no máx. 1 a cada 2 h) e ícone amarelo "Reserva" no topo da Home. Fontes: (1) o aviso do próprio carro (2 pontinhos + luz), lido do CAN **depois que o teste guiado aprender** o novo passo "Reserva de combustível" (capture só quando o aviso acender de verdade, com motor ligado e em P); (2) enquanto isso, o nível do tanque pelo OBD (PID 012F) abaixo de 12 % por 10 s, se o carro informar. Sai da reserva quando o aviso apaga ou o nível passa de 18 % por 30 s.
+- [ ] **Validar no carro:** na primeira reserva, abrir Análise do adaptador e capturar o passo "Reserva de combustível"; depois reabastecer e conferir que o ícone some.
