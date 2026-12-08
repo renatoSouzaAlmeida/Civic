@@ -1,5 +1,11 @@
 package br.com.civic.launcher.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +53,7 @@ import br.com.civic.launcher.obd.DadosObd
 import br.com.civic.launcher.obd.ObdMonitor
 import kotlinx.coroutines.delay
 import java.util.Locale
+import android.os.SystemClock
 
 private val BRE = Locale("pt", "BR")
 private val FundoEsporte = Color(0xFF070D18)
@@ -85,35 +94,74 @@ private fun SpotifyCapaTotal(monitor: MediaMonitor, modifier: Modifier) {
     val forma = RoundedCornerShape(28.dp)
     val titulo = if (m.temSessao && m.titulo.isNotEmpty()) m.titulo else "Spotify"
     val sub = when { !m.permitido -> "Toque para ativar capa e título"; m.temSessao -> m.artista; else -> "Toque para abrir" }
-    val agora by produceState(System.currentTimeMillis(), m.tocando) { while (true) { value = System.currentTimeMillis(); delay(1_000) } }
+    // Mesma base de tempo do cartão do Spotify das outras telas (a hora do estado vem de SystemClock.elapsedRealtime).
+    var agora by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(m.tocando, m.posicao, m.atualizadoEm) {
+        agora = SystemClock.elapsedRealtime()
+        while (m.tocando) { delay(1_000); agora = SystemClock.elapsedRealtime() }
+    }
     val posicao = if (m.tocando) m.posicao + ((agora - m.atualizadoEm) * m.velocidade).toLong() else m.posicao
 
     Box(
-        modifier.clip(forma).background(Brush.verticalGradient(listOf(Color(0xFF1B3B7A), Color(0xFF0A1530)))).border(1.dp, Cores.Borda, forma)
+        modifier.clip(forma).background(Brush.verticalGradient(listOf(Color(0xFF1B3B7A), Color(0xFF0A1530)))).border(2.dp, NeonVerde.copy(alpha = 0.75f), forma)
             .clickable { ctx.abrirSpotify() },
     ) {
         if (capa != null) Image(capa, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Icon(painterResource(R.drawable.ic_spotify), null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.4f).aspectRatio(1f))
         // Degradê embaixo para o texto e os controles ficarem legíveis sobre qualquer capa.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE6000000))))
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titulo, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = Color(0xFFD0D8E8), fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.40f to Color.Transparent, 1f to Color(0xF2000000))))
+        // Faixa de cima: etiqueta SPOTIFY e equalizador que dança enquanto toca.
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Color(0xAA000000)).border(1.dp, NeonVerde, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_spotify), null, tint = NeonVerde, modifier = Modifier.size(18.dp))
+                Text("SPOTIFY", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Equalizador(m.tocando)
+        }
+        // Texto e controles ficam acima dos botões de notificação, vídeo, e-mail e análise geral (canto inferior esquerdo da Home).
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 78.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(titulo.uppercase(BRE), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = 1.sp, lineHeight = 33.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = NeonVerde, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (m.temSessao && m.duracao > 0) {
                 val fracao = (posicao.toFloat() / m.duracao).coerceIn(0f, 1f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(mmss(posicao), color = Color(0xFFD0D8E8), fontSize = 14.sp)
-                    Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x55FFFFFF))) {
-                        Box(Modifier.fillMaxWidth(fracao).fillMaxHeight().background(NeonVerde))
-                    }
+                    BarraSegmentada(fracao, Modifier.weight(1f))
                     Text(mmss(m.duracao), color = Color(0xFFD0D8E8), fontSize = 14.sp)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 BotaoMidia(Icons.Filled.SkipPrevious, 58.dp, false) { monitor.anterior() }
-                BotaoMidia(if (m.tocando) Icons.Filled.Pause else Icons.Filled.PlayArrow, 72.dp, true) { if (m.temSessao || !m.permitido) monitor.alternar() else ctx.abrirSpotify() }
+                BotaoMidia(if (m.tocando) Icons.Filled.Pause else Icons.Filled.PlayArrow, 74.dp, true) { if (m.temSessao || !m.permitido) monitor.alternar() else ctx.abrirSpotify() }
                 BotaoMidia(Icons.Filled.SkipNext, 58.dp, false) { monitor.proxima() }
             }
+        }
+    }
+}
+
+/** Progresso em segmentos, no mesmo estilo das luzes de rpm do painel: 30 barras que acendem em verde neon. */
+@Composable
+private fun BarraSegmentada(fracao: Float, modifier: Modifier) {
+    val total = 30
+    val acesos = (fracao * total).toInt().coerceIn(0, total)
+    Row(modifier.height(12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (i in 0 until total) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(if (i < acesos) NeonVerde else Color(0x44FFFFFF)))
+    }
+}
+
+/** Equalizador: 5 barras que sobem e descem enquanto toca; paradas e baixas quando em pausa. */
+@Composable
+private fun Equalizador(tocando: Boolean) {
+    val t = rememberInfiniteTransition(label = "eq")
+    val duracoes = listOf(520, 380, 610, 450, 700)
+    Row(Modifier.height(30.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+        duracoes.forEachIndexed { i, ms ->
+            val altura by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Reverse), label = "b$i")
+            Box(Modifier.width(6.dp).fillMaxHeight(if (tocando) altura else 0.2f).clip(RoundedCornerShape(3.dp)).background(NeonVerde))
         }
     }
 }
@@ -121,7 +169,7 @@ private fun SpotifyCapaTotal(monitor: MediaMonitor, modifier: Modifier) {
 @Composable
 private fun BotaoMidia(icone: ImageVector, tamanho: Dp, principal: Boolean, aoClicar: () -> Unit) {
     Box(
-        Modifier.size(tamanho).clip(CircleShape).background(if (principal) NeonVerde else Color(0x66000000)).border(1.dp, Color(0x55FFFFFF), CircleShape).clickable(onClick = aoClicar),
+        Modifier.size(tamanho).clip(CircleShape).background(if (principal) NeonVerde else Color(0x99000000)).border(2.dp, if (principal) Color.White.copy(alpha = 0.8f) else NeonVerde.copy(alpha = 0.7f), CircleShape).clickable(onClick = aoClicar),
         contentAlignment = Alignment.Center,
     ) { Icon(icone, null, tint = if (principal) Color(0xFF04210F) else Color.White, modifier = Modifier.size(tamanho * 0.55f)) }
 }
