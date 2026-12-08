@@ -1,5 +1,7 @@
 package br.com.civic.launcher.obd
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import br.com.civic.launcher.Sensores
 
 /**
