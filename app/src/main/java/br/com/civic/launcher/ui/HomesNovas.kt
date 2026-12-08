@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -205,7 +206,7 @@ private fun TituloCena() {
 fun HomeEsportiva(monitor: MediaMonitor, sensores: Sensores, obd: ObdMonitor) {
     val ctx = LocalContext.current
     val d = obd.dados
-    val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val f = d.falhas
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {

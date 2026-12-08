@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -187,7 +188,7 @@ private fun Leitura(icone: ImageVector, valor: String, rotulo: String, modifier:
 @Composable
 fun HomePainel(monitor: MediaMonitor, sensores: Sensores, obd: ObdMonitor) {
     val d = obd.dados
-    val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     Row(Modifier.fillMaxSize().padding(2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.weight(1f).fillMaxWidth().cartaoSuave()) {
@@ -209,7 +210,7 @@ fun HomePainel(monitor: MediaMonitor, sensores: Sensores, obd: ObdMonitor) {
 @Composable
 fun HomePainelCompacta(monitor: MediaMonitor, sensores: Sensores, obd: ObdMonitor) {
     val d = obd.dados
-    val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     Column(Modifier.fillMaxSize().padding(2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.weight(1.8f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             VelocimetroDividido(d, vel, Modifier.weight(1.1f).fillMaxHeight())

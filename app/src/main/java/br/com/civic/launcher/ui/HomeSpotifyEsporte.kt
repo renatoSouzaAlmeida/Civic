@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -183,7 +184,7 @@ private class Leitura(val valor: String, val rotulo: String, val nivel: Nivel = 
 private fun PainelVeiculoEsporte(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
     val ctx = LocalContext.current
     val d = obd.dados
-    val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val forma = RoundedCornerShape(28.dp)
     val itens = leituras(d, ctx)
     val destaque = Cores.Destaque

@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -29,7 +30,7 @@ import br.com.civic.launcher.obd.ObdMonitor
 @Composable
 fun CartaoSinais(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
     val d = obd.dados
-    val vel = (d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f).toInt()
+    val vel = ((VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)).toInt()
     Cartao(modifier) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Row(Modifier.weight(1f).fillMaxWidth()) {

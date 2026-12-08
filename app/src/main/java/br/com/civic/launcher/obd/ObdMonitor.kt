@@ -345,7 +345,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
         return when (estado) {
             EstadoObd.Demonstracao -> "Modo de demonstração (dados simulados)"
             EstadoObd.Procurando -> "Procurando o adaptador…"
-            EstadoObd.Conectando -> "Aguardando o adaptador: conecta sozinho assim que ele ligar (ignição ligada)."
+            EstadoObd.Conectando -> "Aguardando o adaptador: conecta sozinho assim que ele ligar (ignição ligada).${avisoOutrosBle()}"
             EstadoObd.Conectado -> {
                 val calado = ultimaRespostaEm > 0 && agora - ultimaRespostaEm >= 10_000
                 when {
@@ -361,10 +361,22 @@ class ObdMonitor private constructor(private val ctx: Context) {
                     if (l.isEmpty()) "" else " Últimas leituras (há ${idade(desconectouEm)}): ${l.joinToString(", ")}."
                 }.orEmpty()
                 if (!bluetoothLigado) "Indisponível: o Bluetooth do Android da multimídia está DESLIGADO. Toque em \"Ligar Bluetooth\".$ult"
-                else "Indisponível: adaptador desconectado (sem energia, fora de alcance ou preso a outro aparelho, como o app no celular).$ult$prox"
+                else "Indisponível: adaptador desconectado (sem energia, fora de alcance ou preso a outro aparelho, como o app no celular).$ult$prox${avisoOutrosBle()}"
             }
         }
     }
+
+    /** Outros aparelhos BLE (fita de LED, etc.) já conectados à multimídia; podem tomar o canal do adaptador. */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun outrosBle(): List<String> = try {
+        ctx.getSystemService(BluetoothManager::class.java)
+            ?.getConnectedDevices(android.bluetooth.BluetoothProfile.GATT).orEmpty()
+            .filter { it.address != prefs.getString("endereco", null) && !pareceAdaptador(it) && !pareceNome(it.name) }
+            .map { it.name ?: it.address }
+    } catch (_: Throwable) { emptyList() }
+
+    private fun avisoOutrosBle(): String =
+        outrosBle().takeIf { it.isNotEmpty() }?.let { " Atenção: ${it.joinToString()} está conectado por Bluetooth e pode atrapalhar o OBD; desvincule ou feche o app dele." }.orEmpty()
 
     private fun explicarStatus(s: Int) = when (s) {
         0 -> ""; 8 -> ": fora de alcance ou adaptador desligou"; 19 -> ": o adaptador encerrou a conexão"; 22 -> ": a multimídia encerrou a conexão"
@@ -475,6 +487,7 @@ class ObdMonitor private constructor(private val ctx: Context) {
     private fun conectar(d: BluetoothDevice, automatico: Boolean = false, limiteMs: Long = 30_000) {
         if (estadoReal == EstadoObd.Conectando || estadoReal == EstadoObd.Conectado) return
         definirReal(EstadoObd.Conectando)
+        outrosBle().takeIf { it.isNotEmpty() }?.let { registrar("Outros aparelhos BLE conectados (podem atrapalhar o OBD): ${it.joinToString()}") }
         val g = d.connectGatt(ctx, automatico, gattCallback, BluetoothDevice.TRANSPORT_LE)
         if (g == null) { registrar("O Android recusou abrir a conexão (connectGatt nulo)."); definirReal(EstadoObd.Desconectado); return }
         gatt = g

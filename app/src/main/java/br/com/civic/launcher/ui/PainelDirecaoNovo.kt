@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,7 +80,7 @@ private fun CartaoLeitura(l: LeituraPainel, fundoEscuro: Boolean, modifier: Modi
 /** Velocímetro grande (cor do modo de condução) com a velocidade no centro. */
 @Composable
 private fun VelocimetroPainel(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val cor = EcoConducao.obter().nivel?.cor
     Box(modifier, contentAlignment = Alignment.Center) {
         Medidor(vel / 220f, cor ?: Cores.Destaque, Modifier.aspectRatio(1f), espessura = 14.dp) { dm ->
@@ -173,7 +174,7 @@ private fun Completo(sensores: Sensores, monitor: MediaMonitor, obd: ObdMonitor,
 @Composable
 private fun Cartoes(sensores: Sensores, monitor: MediaMonitor, obd: ObdMonitor, l: Map<String, LeituraPainel>, fundoEscuro: Boolean, w: Dp, modifier: Modifier) {
     val largo = w >= 520.dp; val medio = w >= 400.dp
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val cor = EcoConducao.obter().nivel?.cor
     val chaves = when {
         largo -> listOf("rpm", "motor", "tensao", "combustivel", "consumo", "autonomia", "viagem", "media", "clima")
@@ -202,7 +203,7 @@ private fun Cartoes(sensores: Sensores, monitor: MediaMonitor, obd: ObdMonitor, 
 /** Faixa (painel no topo ou embaixo): velocidade, leituras e Spotify lado a lado. */
 @Composable
 private fun Faixa(sensores: Sensores, monitor: MediaMonitor, obd: ObdMonitor, l: Map<String, LeituraPainel>, fundoEscuro: Boolean, w: Dp, modifier: Modifier) {
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val cor = EcoConducao.obter().nivel?.cor
     val chaves = if (w >= 1000.dp) listOf("motor", "combustivel", "consumo", "autonomia") else listOf("motor", "combustivel")
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

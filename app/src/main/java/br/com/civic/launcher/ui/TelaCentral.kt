@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,7 +62,7 @@ import br.com.civic.launcher.obd.ObdMonitor
 @Composable
 fun TelaCentral(sensores: Sensores, obd: ObdMonitor, monitor: MediaMonitor, aoIrTela: (Tela) -> Unit = {}) {
     val d = obd.dados
-    val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     var escolhendo by remember { mutableStateOf(false) }
     val contextoConfig = androidx.compose.ui.platform.LocalContext.current
     val config = remember { br.com.civic.launcher.Configuracoes.obter(contextoConfig) }

@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,7 +61,7 @@ internal fun VelocimetroDividido(d: DadosObd, vel: Float, modifier: Modifier = M
 fun CockpitDividido(obd: ObdMonitor, monitor: MediaMonitor, sensores: Sensores) {
     val ctx = LocalContext.current
     val d = obd.dados
-    val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val consumo = d.consumoInstantaneo ?: d.consumoMedio ?: remember { Veiculo.obter(ctx).consumoMedio() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.Image
@@ -182,7 +183,7 @@ private fun BarraFina(
     var agora by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) { while (true) { agora = Date(); delay(1_000) } }
     val hora = DateFormat.getTimeFormat(ctx).format(agora)
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val m = monitor.estado
     BoxWithConstraints(Modifier.fillMaxSize().background(Cores.CartaoSolido).padding(horizontal = 8.dp, vertical = 6.dp)) {
         val curta = maxWidth < 620.dp
@@ -249,7 +250,7 @@ private fun BarraSuperior(sensores: Sensores, obd: ObdMonitor, mostrarIndicadore
 
 @Composable
 private fun Velocidade(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     Row(modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
         Text("${vel.toInt()}", color = br.com.civic.launcher.obd.EcoConducao.obter().nivel?.cor ?: Cores.Texto, fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         Text(" km/h", color = Cores.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 5.dp))
@@ -258,7 +259,7 @@ private fun Velocidade(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) 
 
 @Composable
 private fun VelocimetroGrande(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
+    val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     Box(modifier, contentAlignment = Alignment.Center) {
         Medidor(vel / 220f, br.com.civic.launcher.obd.EcoConducao.obter().nivel?.cor ?: Cores.Destaque, Modifier.aspectRatio(1f), espessura = 14.dp) { dm ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

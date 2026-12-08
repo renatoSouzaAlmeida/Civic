@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -37,7 +38,7 @@ fun ModoHud(obd: ObdMonitor, sensores: Sensores) {
     val ctx = LocalContext.current
     val config = remember { Configuracoes.obter(ctx) }
     val d = obd.dados
-    val vel = d.velocidade ?: sensores.velocidadeKmh?.roundToInt() ?: 0
+    val vel = VelocidadeVeiculo.kmh(obd, sensores)?.roundToInt() ?: 0
     val cor = EcoConducao.obter().nivel?.cor ?: Color.White
     val alerta = AlertasMotor.obter(ctx).atual
     Box(

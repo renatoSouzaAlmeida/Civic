@@ -1,5 +1,6 @@
 package br.com.civic.launcher.ui
 
+import br.com.civic.launcher.obd.VelocidadeVeiculo
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
@@ -19,7 +20,7 @@ import br.com.civic.launcher.obd.ObdMonitor
 @Composable
 fun BotaoEstacionado(sensores: Sensores, obd: ObdMonitor, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val vel = obd.dados.velocidade?.toFloat() ?: sensores.velocidadeKmh
+    val vel = VelocidadeVeiculo.kmh(obd, sensores)
     if (vel == null || vel >= 1f) return
     val ultimoToque = remember { longArrayOf(0L) }
     BotaoPilula("Estacionado", Icons.Filled.LocationOn, modifier) {
