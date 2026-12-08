@@ -176,6 +176,13 @@ fun TelaConfig() {
                         Opcao(if (km == 0) rotulo else "$rotulo km/h", config.limiteVelocidade == km, Modifier.weight(1f)) { config.salvarLimiteVelocidade(km) }
                     }
                 }
+                Text("Igualar ao painel do carro: a velocidade real (OBD/GPS) é menor que a do painel do Civic. Some um percentual só à velocidade mostrada (alertas e viagens seguem com o valor real).", color = Cores.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BotaoPilula("−1 %", Icons.Filled.Speed, Modifier.weight(1f)) { config.salvarAjusteVelocidade(config.ajusteVelocidade - 1) }
+                    Text("+${config.ajusteVelocidade} %  (real 100 → ${100 + config.ajusteVelocidade} km/h)", color = Cores.Texto, fontSize = 15.sp, modifier = Modifier.weight(2f))
+                    BotaoPilula("+1 %", Icons.Filled.Speed, Modifier.weight(1f)) { config.salvarAjusteVelocidade(config.ajusteVelocidade + 1) }
+                }
+                Text("Dica: com o painel marcando 49 e o launcher 45, o ajuste é de 9 % (49 ÷ 45).", color = Cores.TextoSuave, fontSize = 13.sp)
                 Text("Fadiga, frenagens/acelerações bruscas, excessos de velocidade e a nota de condução funcionam pelo GPS (inclusive com CarPlay ou Android Auto na frente e sem OBD). RPM elevado, consumo e colisão usam o OBD.", color = Cores.TextoSuave, fontSize = 13.sp)
             }
             Secao("Ao ligar a multimídia") {

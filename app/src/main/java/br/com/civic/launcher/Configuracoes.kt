@@ -91,6 +91,8 @@ class Configuracoes private constructor(ctx: Context) {
     var abrirAoLigar by mutableStateOf(prefs.getBoolean("abrir_ao_ligar", true))
         private set
     /** Limite de velocidade (km/h) para contar excessos na viagem; 0 = não contar. */
+    /** Ajuste (%) da velocidade exibida para igualar ao painel do carro. */
+    var ajusteVelocidade by mutableStateOf(prefs.getInt("ajuste_velocidade", 0).also { br.com.civic.launcher.obd.VelocidadeVeiculo.ajustePct = it })
     var limiteVelocidade by mutableStateOf(prefs.getInt("limite_velocidade", 110))
         private set
     /** Vigia total: avisa no Telegram toda partida do motor (para quando o carro ficar parado em local de risco). */
@@ -168,6 +170,7 @@ class Configuracoes private constructor(ctx: Context) {
     fun salvarGeofenceTelegram(v: Boolean) { geofenceTelegram = v; prefs.edit().putBoolean("geofence_telegram", v).apply() }
     fun salvarGeofenceFaixa(v: Boolean) { geofenceFaixa = v; prefs.edit().putBoolean("geofence_faixa", v).apply() }
     fun salvarAbrirAoLigar(v: Boolean) { abrirAoLigar = v; prefs.edit().putBoolean("abrir_ao_ligar", v).apply() }
+    fun salvarAjusteVelocidade(v: Int) { ajusteVelocidade = v.coerceIn(0, 20); br.com.civic.launcher.obd.VelocidadeVeiculo.ajustePct = ajusteVelocidade; prefs.edit().putInt("ajuste_velocidade", ajusteVelocidade).apply() }
     fun salvarLimiteVelocidade(v: Int) { limiteVelocidade = v; prefs.edit().putInt("limite_velocidade", v).apply() }
     fun salvarVigia(v: Boolean) { vigiaTotal = v; prefs.edit().putBoolean("vigia_total", v).apply() }
     fun salvarHudEspelhado(v: Boolean) { hudEspelhado = v; prefs.edit().putBoolean("hud_espelhado", v).apply() }

@@ -8,11 +8,14 @@ import br.com.civic.launcher.Sensores
  * Obs.: o GPS dá a velocidade real; o painel do Civic costuma marcar uns 3–8 % a mais.
  */
 object VelocidadeVeiculo {
+    /** "Igualar ao painel do carro": % somado só à velocidade exibida (o painel do Civic marca a mais que a real). */
+    var ajustePct by androidx.compose.runtime.mutableStateOf(0)
+
     fun kmh(obd: ObdMonitor, sensores: Sensores): Float? {
         val gps = sensores.velocidadeKmh // lido sempre, para a tela recompor quando o OBD ficar velho
         val v = obd.dados.velocidade ?: return gps
         val fresco = obd.estado == EstadoObd.Demonstracao ||
             (obd.estado == EstadoObd.Conectado && obd.ultimaRespostaEm > 0 && System.currentTimeMillis() - obd.ultimaRespostaEm < 10_000)
-        return if (fresco) v.toFloat() else gps
+        return (if (fresco) v.toFloat() else gps)?.let { it * (1f + ajustePct / 100f) }
     }
 }
