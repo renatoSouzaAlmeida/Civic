@@ -56,11 +56,7 @@ import java.util.Locale
 import android.os.SystemClock
 
 private val BRE = Locale("pt", "BR")
-private val FundoEsporte = Color(0xFF070D18)
-private val NeonAzul = Color(0xFF2F9BFF)
 private val NeonVerde = Color(0xFF22E58B)
-private val NeonAmbar = Color(0xFFFFB020)
-private val NeonVermelho = Color(0xFFFF3B4E)
 
 /**
  * Início "Spotify + Esportivo": à esquerda (1/3 da tela) o Spotify ocupando tudo, com a capa do álbum em tela cheia, título, artista,
@@ -177,10 +173,11 @@ private fun BotaoMidia(icone: ImageVector, tamanho: Dp, principal: Boolean, aoCl
 private fun mmss(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
 
 // ---------------------------------------------------------------------------------------------
-// Painel esportivo do veículo
+// Painel esportivo do veículo (segue o tema do launcher: claro ou escuro)
 // ---------------------------------------------------------------------------------------------
 
-private class Leitura(val valor: String, val rotulo: String, val icone: ImageVector? = null, val cor: Color = Color.White)
+private enum class Nivel { Normal, Aviso, Critico }
+private class Leitura(val valor: String, val rotulo: String, val nivel: Nivel = Nivel.Normal)
 
 @Composable
 private fun PainelVeiculoEsporte(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
@@ -189,36 +186,37 @@ private fun PainelVeiculoEsporte(sensores: Sensores, obd: ObdMonitor, modifier: 
     val vel = d.velocidade?.toFloat() ?: sensores.velocidadeKmh ?: 0f
     val forma = RoundedCornerShape(28.dp)
     val itens = leituras(d, ctx)
+    val destaque = Cores.Destaque
 
     Column(
-        modifier.clip(forma).background(Brush.linearGradient(listOf(Color(0xFF0B1426), FundoEsporte))).border(1.5.dp, NeonAzul.copy(alpha = 0.55f), forma).padding(horizontal = 22.dp, vertical = 14.dp),
+        modifier.clip(forma).background(Cores.CartaoSolido).border(1.5.dp, destaque.copy(alpha = 0.6f), forma).padding(horizontal = 22.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Velocidade, rpm com luzes de troca de marcha e situação do carro.
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${vel.toInt()}", color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
-                Text("km/h", color = NeonAzul, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("${vel.toInt()}", color = Cores.Texto, fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
+                Text("km/h", color = destaque, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(d.rpm?.toString() ?: "—", color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
-                    Text("RPM", color = NeonAzul, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                    Text(d.rpm?.toString() ?: "—", color = Cores.Texto, fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, maxLines = 1, softWrap = false)
+                    Text("RPM", color = destaque, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 LuzesRpm(d.rpm ?: 0)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    d.marcha?.let { Etiqueta("Marcha $it", NeonAzul) }
-                    if (d.econ == true) Etiqueta("ECON", NeonVerde)
-                    if (d.vsaOff == true) Etiqueta("VSA OFF", NeonAmbar)
-                    if (d.pilotoAutomatico == true) Etiqueta("CRUISE", NeonVerde)
+                    d.marcha?.let { Etiqueta("Marcha $it", destaque) }
+                    if (d.econ == true) Etiqueta("ECON", Cores.Ok)
+                    if (d.vsaOff == true) Etiqueta("VSA OFF", Cores.Amarelo)
+                    if (d.pilotoAutomatico == true) Etiqueta("CRUISE", Cores.Ok)
                     val f = d.falhas
-                    Etiqueta(when (f) { null -> "Falhas —"; 0 -> "Sem falhas"; 1 -> "1 falha"; else -> "$f falhas" }, if (f == null) Color(0xFF8A97AD) else if (f == 0) NeonVerde else NeonVermelho, if (f == 0) Icons.Filled.CheckCircle else if (f == null) null else Icons.Filled.Warning)
+                    Etiqueta(when (f) { null -> "Falhas —"; 0 -> "Sem falhas"; 1 -> "1 falha"; else -> "$f falhas" }, if (f == null) Cores.TextoSuave else if (f == 0) Cores.Ok else Cores.Vermelho, if (f == 0) Icons.Filled.CheckCircle else if (f == null) null else Icons.Filled.Warning)
                     Spacer(Modifier.weight(1f))
                     LuzesCarro(d, Modifier, 18)
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(NeonAzul.copy(alpha = 0.35f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Cores.Borda))
         // Todas as leituras que o carro está informando, em fileiras de até 6.
         Column(Modifier.fillMaxWidth().weight(1.15f), verticalArrangement = Arrangement.SpaceEvenly) {
             itens.chunked(6).forEach { fileira ->
@@ -235,11 +233,10 @@ private fun PainelVeiculoEsporte(sensores: Sensores, obd: ObdMonitor, modifier: 
 private fun leituras(d: DadosObd, ctx: android.content.Context): List<Leitura> {
     fun f1(v: Float?) = v?.let { "%.1f".format(BRE, it) }
     val consumo = (d.consumoMedio ?: Veiculo.obter(ctx).consumoMedio())?.let { "%.1f".format(BRE, it) } ?: "—"
-    val quente = (d.tempMotor ?: 0) > 105
     val lista = mutableListOf(
-        Leitura(d.tempMotor?.toString() ?: "—", "°C motor", cor = if (quente) NeonVermelho else Color.White),
+        Leitura(d.tempMotor?.toString() ?: "—", "°C motor", if ((d.tempMotor ?: 0) > 105) Nivel.Critico else Nivel.Normal),
         Leitura(d.tempAdmissao?.toString() ?: "—", "°C ar"),
-        Leitura(f1(d.tensao) ?: "—", "V bateria", cor = if ((d.tensao ?: 14f) < 12.2f && (d.rpm ?: 0) > 400) NeonAmbar else Color.White),
+        Leitura(f1(d.tensao) ?: "—", "V bateria", if ((d.tensao ?: 14f) < 12.2f && (d.rpm ?: 0) > 400) Nivel.Aviso else Nivel.Normal),
         Leitura(d.nivelCombustivel?.toString() ?: "—", "% combustível"),
         Leitura(consumo, "km/l média"),
     )
@@ -248,17 +245,18 @@ private fun leituras(d: DadosObd, ctx: android.content.Context): List<Leitura> {
     (d.pedal ?: d.acelerador)?.let { lista += Leitura("$it", "% pedal") }
     d.map?.let { lista += Leitura("$it", "kPa coletor") }
     d.avanco?.let { lista += Leitura("%.0f".format(BRE, it), "° avanço") }
-    d.stft?.let { lista += Leitura("%+.1f".format(BRE, it), "% corr. curta", cor = if (Math.abs(it) > 10f) NeonAmbar else Color.White) }
-    d.ltft?.let { lista += Leitura("%+.1f".format(BRE, it), "% corr. longa", cor = if (Math.abs(it) > 10f) NeonAmbar else Color.White) }
-    d.tempCambio?.let { lista += Leitura("$it", "°C câmbio", cor = if (it > 110) NeonVermelho else Color.White) }
+    d.stft?.let { lista += Leitura("%+.1f".format(BRE, it), "% corr. curta", if (Math.abs(it) > 10f) Nivel.Aviso else Nivel.Normal) }
+    d.ltft?.let { lista += Leitura("%+.1f".format(BRE, it), "% corr. longa", if (Math.abs(it) > 10f) Nivel.Aviso else Nivel.Normal) }
+    d.tempCambio?.let { lista += Leitura("$it", "°C câmbio", if (it > 110) Nivel.Critico else Nivel.Normal) }
     return lista
 }
 
 @Composable
 private fun TileLeitura(l: Leitura, modifier: Modifier) {
+    val cor = when (l.nivel) { Nivel.Critico -> Cores.Vermelho; Nivel.Aviso -> Cores.Amarelo; Nivel.Normal -> Cores.Texto }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(l.valor, color = l.cor, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-        Text(l.rotulo, color = Color(0xFF8FA0BC), fontSize = 13.sp, maxLines = 1, softWrap = false)
+        Text(l.valor, color = cor, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+        Text(l.rotulo, color = Cores.TextoSuave, fontSize = 13.sp, maxLines = 1, softWrap = false)
     }
 }
 
@@ -267,10 +265,11 @@ private fun TileLeitura(l: Leitura, modifier: Modifier) {
 private fun LuzesRpm(rpm: Int) {
     val total = 24
     val acesos = (rpm / 7000f * total).toInt().coerceIn(0, total)
+    val verde = Cores.Ok; val ambar = Cores.Amarelo; val vermelho = Cores.Vermelho; val vazio = Cores.SegVazio
     Row(Modifier.fillMaxWidth().height(16.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         for (i in 0 until total) {
-            val cor = when { i < total * 0.6 -> NeonVerde; i < total * 0.8 -> NeonAmbar; else -> NeonVermelho }
-            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(if (i < acesos) cor else cor.copy(alpha = 0.14f)))
+            val cor = when { i < total * 0.6 -> verde; i < total * 0.8 -> ambar; else -> vermelho }
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(if (i < acesos) cor else vazio))
         }
     }
 }
@@ -282,6 +281,6 @@ private fun Etiqueta(texto: String, cor: Color, icone: ImageVector? = null) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icone != null) Icon(icone, null, tint = cor, modifier = Modifier.size(16.dp))
-        Text(texto, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(texto, color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
