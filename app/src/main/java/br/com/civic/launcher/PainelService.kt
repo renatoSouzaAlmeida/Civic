@@ -120,12 +120,13 @@ class PainelService : Service() {
                 }
             }
         }
-        runCatching { janela.addView(vista, parametros) }.onSuccess { painel = vista }
+        runCatching { janela.addView(vista, parametros) }.onSuccess { painel = vista; Direcao.painelAberto = true }
     }
 
     private fun remover() {
         painel?.let { runCatching { janela.removeView(it) } }
         painel = null
+        Direcao.painelAberto = false
     }
 
     // Girar a tela muda a posição do painel (coluna ↔ faixa).

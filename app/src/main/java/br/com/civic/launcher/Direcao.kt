@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 object Direcao {
     /** O cockpit do modo Direção está na tela do launcher. */
     var aberta by mutableStateOf(false)
+    /** O painel flutuante está na tela (para refazê-lo depois de mudar as opções). */
+    @Volatile var painelAberto = false
     private var semDivisao by mutableStateOf(false)
     private var divididoPorNos = false
     private val principal = Handler(Looper.getMainLooper())

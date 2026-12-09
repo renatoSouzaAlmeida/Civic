@@ -82,6 +82,9 @@
 
         <!-- Resultado da instalação de atualizações (ver Atualizador). -->
         <service android:name=".PainelService" android:exported="false" />
+        <!-- Modal com as opções do modo Direção, aberto por cima do mapa a partir do ícone de engrenagem do painel. -->
+        <activity android:name=".ConfigDirecaoActivity" android:exported="false" android:theme="@style/Theme.Civic.Modal"
+            android:taskAffinity="" android:excludeFromRecents="true" />
 
         <service android:name=".VigiaService" android:exported="false" android:foregroundServiceType="location|specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Monitorar o carro (OBD/GPS) e avisar onde estacionou" />

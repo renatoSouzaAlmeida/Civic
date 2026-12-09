@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -63,9 +67,12 @@ fun CockpitDividido(obd: ObdMonitor, monitor: MediaMonitor, sensores: Sensores) 
     val d = obd.dados
     val vel = (VelocidadeVeiculo.kmh(obd, sensores) ?: 0f)
     val consumo = d.consumoInstantaneo ?: d.consumoMedio ?: remember { Veiculo.obter(ctx).consumoMedio() }
+    var configurando by remember { mutableStateOf(false) }
+    if (configurando) DialogoConfigDirecao { configurando = false }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Modo direção", color = Cores.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            BotaoPilula("Ajustes", Icons.Filled.Settings) { configurando = true }
             BotaoPilula("Fechar", Icons.Filled.Close) { Direcao.fechar() }
         }
         VelocimetroDividido(d, vel, Modifier.weight(2.4f).fillMaxWidth())

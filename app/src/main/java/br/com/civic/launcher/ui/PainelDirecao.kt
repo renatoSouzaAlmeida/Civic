@@ -208,6 +208,7 @@ private fun BarraFina(
             Controle(if (m.tocando) Icons.Filled.PauseCircleFilled else Icons.Filled.PlayCircleFilled, 46.dp, Cores.Spotify) { monitor.alternar() }
             Controle(Icons.Filled.SkipNext, 36.dp, Cores.TextoSuave) { monitor.proxima() }
             if (!curta) Text(hora, color = Cores.Texto, fontSize = 15.sp, fontFamily = FonteTitulo, maxLines = 1)
+            BotaoPequeno(Icons.Filled.Settings, "Configurar o painel") { ctx.startActivity(android.content.Intent(ctx, br.com.civic.launcher.ConfigDirecaoActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             BotaoPequeno(Icons.Filled.OpenWith, "Mudar posição do painel", aoAlternarPosicao)
             BotaoPequeno(Icons.Filled.OpenInFull, "Tamanho do painel", aoAlternarTamanho)
             BotaoPequeno(Icons.Filled.Close, "Fechar", aoFechar)
@@ -241,6 +242,7 @@ private fun BarraSuperior(sensores: Sensores, obd: ObdMonitor, mostrarIndicadore
                 Text(hora, color = Cores.Texto, fontSize = 15.sp, fontFamily = FonteTitulo, maxLines = 1)
             }
             if (mostrarIndicadores && cabeIndicadores) IndicadoresVeiculo(obd)
+            BotaoPequeno(Icons.Filled.Settings, "Configurar o painel") { ctx.startActivity(android.content.Intent(ctx, br.com.civic.launcher.ConfigDirecaoActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             BotaoPequeno(Icons.Filled.OpenWith, "Mudar posição do painel", aoAlternarPosicao)
             BotaoPequeno(Icons.Filled.OpenInFull, "Tamanho do painel", aoAlternarTamanho)
             BotaoPequeno(Icons.Filled.Close, "Fechar", aoFechar)
