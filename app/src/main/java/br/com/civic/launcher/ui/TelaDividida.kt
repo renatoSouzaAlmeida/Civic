@@ -25,7 +25,7 @@ fun janelaDividida(ctx: Context): Boolean {
     ativ.windowManager.defaultDisplay.getRealMetrics(real)
     val l = cfg.screenWidthDp * d
     val a = cfg.screenHeightDp * d
-    return l < real.widthPixels * 0.85f || a < real.heightPixels * 0.85f
+    return l < real.widthPixels * 0.75f || a < real.heightPixels * 0.75f
 }
 
 /** Versão para a tela: recalcula quando o tamanho da janela muda (a Activity não é recriada nessa mudança). */

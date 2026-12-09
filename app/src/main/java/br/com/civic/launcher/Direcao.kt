@@ -37,15 +37,21 @@ object Direcao {
 
     /** Abre o cockpit e coloca o mapa ao lado. [intentMapa] opcional leva direto a um destino (Casa, Trabalho, rotina). */
     fun iniciar(ctx: Context, intentMapa: Intent? = null) {
-        aberta = true
-        when {
-            br.com.civic.launcher.ui.janelaDividida(ctx) -> lancarMapa(ctx, intentMapa)
-            DivisorTelaService.ativo() && DivisorTelaService.alternarDivisao() -> {
-                divididoPorNos = true
-                principal.postDelayed({ lancarMapa(ctx, intentMapa) }, 1_200) // dá tempo de o sistema dividir
+        if (br.com.civic.launcher.ui.janelaDividida(ctx)) { aberta = true; lancarMapa(ctx, intentMapa); return }
+        if (!(DivisorTelaService.ativo() && DivisorTelaService.alternarDivisao())) { aberta = false; semDivisao = true; return }
+        // O cockpit só aparece depois de a tela realmente dividir; se a multimídia não dividir, nada fica quebrado.
+        divididoPorNos = true
+        verificarDivisao(ctx, intentMapa, tentativa = 1)
+    }
+
+    private fun verificarDivisao(ctx: Context, intentMapa: Intent?, tentativa: Int) {
+        principal.postDelayed({
+            when {
+                br.com.civic.launcher.ui.janelaDividida(ctx) -> { aberta = true; lancarMapa(ctx, intentMapa) }
+                tentativa < 4 -> verificarDivisao(ctx, intentMapa, tentativa + 1)
+                else -> { divididoPorNos = false; aberta = false; semDivisao = true }
             }
-            else -> semDivisao = true
-        }
+        }, 800)
     }
 
     private fun lancarMapa(ctx: Context, intentMapa: Intent?) {
@@ -71,7 +77,7 @@ object Direcao {
             title = { Text("Dividir a tela", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "O cockpit já está aberto aqui. Para ver o mapa ao lado, divida a tela:\n\n" +
+                    "A tela não foi dividida. Para ver o mapa ao lado, divida a tela:\n\n" +
                         "• use o botão de tela dividida da multimídia com o Civic Renatin e o mapa, ou\n" +
                         "• ligue o serviço \"Civic Renatin: dividir a tela\" em Acessibilidade para dividir sozinho (Config. > Painel de direção).\n\n" +
                         "Com a tela já dividida, toque em Direção de novo e o mapa abre ao lado.",
