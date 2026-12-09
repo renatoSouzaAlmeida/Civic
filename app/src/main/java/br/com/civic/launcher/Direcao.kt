@@ -36,9 +36,8 @@ object Direcao {
     /** Abre o cockpit e coloca o mapa ao lado. [intentMapa] opcional leva direto a um destino (Casa, Trabalho, rotina). */
     fun iniciar(ctx: Context, intentMapa: Intent? = null) {
         aberta = true
-        val act = atividade(ctx)
         when {
-            act?.isInMultiWindowMode == true -> lancarMapa(ctx, intentMapa)
+            br.com.civic.launcher.ui.janelaDividida(ctx) -> lancarMapa(ctx, intentMapa)
             DivisorTelaService.ativo() && DivisorTelaService.alternarDivisao() -> {
                 divididoPorNos = true
                 principal.postDelayed({ lancarMapa(ctx, intentMapa) }, 1_200) // dá tempo de o sistema dividir
