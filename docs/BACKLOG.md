@@ -536,3 +536,6 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 - [ ] **Validar no carro:** comparar a viagem do app com o hodômetro parcial do painel (zerar os dois no mesmo ponto) e ajustar o percentual em Config. se preciso.
 
 - [x] **Início "Spotify + Esportivo": Spotify em 40 % da tela** (09/12/2026; antes 50 %). A capa agora ocupa a largura toda sem esticar (proporção original) e o título, a barra de progresso e os comandos (voltar, play/pausa, próxima) ficam juntos embaixo, sobre o degradê.
+
+## Pedido de conexão da câmera (pedido do dono em 09/12/2026)
+- [x] **O Android não pergunta mais à toa:** (1) o app só pede a conexão ao Wi-Fi da câmera se a rede dela aparecer na lista de redes (a câmera não liga o Wi-Fi sozinha); no vídeo ao vivo, procura por até 4 s e, se não achar, mostra "Wi-Fi da câmera não encontrado" em vez de abrir a janela; (2) a gravação por evento (frenagem, colisão…) que pedia sozinha agora, ao ser cancelada, **pausa os pedidos automáticos** e só volta a pedir quando o dono aciona a câmera (ao vivo, testar ou gravar um trecho).

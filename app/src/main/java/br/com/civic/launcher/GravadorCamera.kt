@@ -46,6 +46,10 @@ object GravadorCamera {
         val ctx = context.applicationContext
         val cfg = Configuracoes.obter(ctx)
         if (!cfg.cameraEventosAtiva || gravando) return
+        val manual = motivo == "teste"
+        if (manual) CameraCarro.pausarAutomatico(ctx, false)
+        // Cancelou o pedido do Android antes? Não pergunta de novo até o dono acionar a câmera.
+        if (!manual && CameraCarro.automaticoPausado(ctx)) { publicar("Câmera: gravação por evento pausada (o pedido de conexão foi cancelado). Use o botão da câmera para voltar a pedir."); return }
         gravando = true
         publicar("Câmera: conectando para gravar (${CaixaPreta.rotuloMotivo(motivo)})…")
         if (Build.VERSION.SDK_INT < 29 && CameraCarro.redeAoVivo == null) { publicar("Câmera: gravação por evento precisa do Android 10 ou mais novo."); gravando = false; return }
@@ -56,6 +60,12 @@ object GravadorCamera {
         val atual = runCatching { @Suppress("DEPRECATION") wm.connectionInfo?.ssid?.trim('"') }.getOrNull()
         val jaWifi = if (atual == CameraCarro.ssid(ctx)) cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true } else null
         if (jaWifi != null) { executar(ctx, jaWifi, motivo, null); return }
+        // O Wi-Fi da câmera não liga sozinho: sem ele no ar, pedir a conexão só abriria a janela do Android à toa.
+        if (!CameraCarro.wifiVisivel(ctx)) {
+            CameraCarro.buscarRedes(ctx)
+            publicar("Câmera: Wi-Fi da câmera desligado; nada gravado (${CaixaPreta.rotuloMotivo(motivo)}).")
+            gravando = false; return
+        }
         val senha = CameraCarro.senha(ctx)
         val spec = WifiNetworkSpecifier.Builder().setSsid(CameraCarro.ssid(ctx)).apply { if (senha.isNotEmpty()) setWpa2Passphrase(senha) }.build()
         val pedido = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -67,7 +77,11 @@ object GravadorCamera {
                 usada = true
                 executar(ctx, rede, motivo) { runCatching { cm.unregisterNetworkCallback(this) } }
             }
-            override fun onUnavailable() { publicar("Câmera: não conectou no Wi-Fi para gravar."); gravando = false }
+            override fun onUnavailable() {
+                publicar("Câmera: não conectou no Wi-Fi para gravar. A gravação por evento não pede de novo até você usar o botão da câmera.")
+                if (!manual) CameraCarro.pausarAutomatico(ctx, true)
+                gravando = false
+            }
         }
         runCatching { cm.requestNetwork(pedido, cb, 45_000) }.onFailure { publicar("Câmera: o Android recusou a conexão (${it.message})."); gravando = false }
     }
