@@ -534,3 +534,5 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 - [x] **Distância e tempo subcontados:** o computador de bordo cortava cada intervalo entre amostras do OBD em 5 s, mas a volta de leituras do OBD leva de 1 a 10 s, então perdia parte do km e do tempo em movimento. Agora aceita até 20 s com OBD vivo e integra pela média das velocidades (trapézio). O ajuste "igualar ao painel do carro" também vale para o km (o odômetro do painel marca a mais, como o velocímetro); consumo e alertas seguem com o valor real.
 - [x] **GPS parado:** velocidade abaixo de 4 km/h vira 0 (o GPS oscilava até 7 km/h com o carro parado) e a velocidade do GPS só vale por 5 s sem novo fix.
 - [ ] **Validar no carro:** comparar a viagem do app com o hodômetro parcial do painel (zerar os dois no mesmo ponto) e ajustar o percentual em Config. se preciso.
+
+- [x] **Início "Spotify + Esportivo": Spotify em 40 % da tela** (09/12/2026; antes 50 %). A capa agora ocupa a largura toda sem esticar (proporção original) e o título, a barra de progresso e os comandos (voltar, play/pausa, próxima) ficam juntos embaixo, sobre o degradê.

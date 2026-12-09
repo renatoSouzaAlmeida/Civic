@@ -68,8 +68,8 @@ private val NeonVerde = Color(0xFF22E58B)
 @Composable
 fun HomeSpotifyEsporte(monitor: MediaMonitor, sensores: Sensores, obd: ObdMonitor) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        SpotifyCapaTotal(monitor, Modifier.weight(1f).fillMaxHeight())
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SpotifyCapaTotal(monitor, Modifier.weight(2f).fillMaxHeight())
+        Column(Modifier.weight(3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             PainelVeiculoEsporte(sensores, obd, Modifier.weight(1.6f).fillMaxWidth())
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 CartaoClima(sensores.clima, Modifier.weight(1f).fillMaxHeight())
@@ -103,10 +103,11 @@ private fun SpotifyCapaTotal(monitor: MediaMonitor, modifier: Modifier) {
         modifier.clip(forma).background(Brush.verticalGradient(listOf(Color(0xFF1B3B7A), Color(0xFF0A1530)))).border(2.dp, NeonVerde.copy(alpha = 0.75f), forma)
             .clickable { ctx.abrirSpotify() },
     ) {
-        if (capa != null) Image(capa, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        // Capa quadrada na largura toda (sem esticar nem ampliar além do tamanho original); o resto fica no degradê azul.
+        if (capa != null) Image(capa, null, Modifier.fillMaxWidth().align(Alignment.TopCenter), contentScale = ContentScale.FillWidth)
         else Icon(painterResource(R.drawable.ic_spotify), null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.4f).aspectRatio(1f))
         // Degradê embaixo para o texto e os controles ficarem legíveis sobre qualquer capa.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.40f to Color.Transparent, 1f to Color(0xF2000000))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 0.62f to Color(0x99000000), 1f to Color(0xF2000000))))
         // Faixa de cima: etiqueta SPOTIFY e equalizador que dança enquanto toca.
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
