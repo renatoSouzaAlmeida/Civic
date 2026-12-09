@@ -43,6 +43,13 @@ fun SecaoCamera() {
             Campo("Wi-Fi da câmera", ssid, Modifier.weight(1f)) { ssid = it; CameraCarro.salvar(ctx, ssid, senha) }
             Campo("Senha (padrão 12345678)", senha, Modifier.weight(1f)) { senha = it; CameraCarro.salvar(ctx, ssid, senha) }
         }
+        var sugestao by remember { mutableStateOf(CameraCarro.sugestaoAtiva(ctx)) }
+        Text("Conexão automática: o Android pede sua permissão uma única vez e depois conecta sozinho no Wi-Fi da câmera sempre que ela estiver ligada, sem a janela de Cancelar/Conectar. Pode derrubar o Wi-Fi atual da multimídia (CarPlay/Android Auto sem fio).", color = Cores.TextoSuave, fontSize = 14.sp)
+        BotaoPilula(if (sugestao) "Conexão automática: ligada (tocar para desligar)" else "Ligar conexão automática", Icons.Filled.Videocam, Modifier.fillMaxWidth()) {
+            if (sugestao) CameraCarro.desativarSugestao(ctx) else CameraCarro.ativarSugestao(ctx)
+            sugestao = CameraCarro.sugestaoAtiva(ctx)
+        }
+        CameraCarro.situacaoSugestao?.let { Text(it, color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         var aoVivo by remember { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BotaoPilula("Ver ao vivo", Icons.Filled.Videocam, Modifier.weight(1f)) { aoVivo = true }

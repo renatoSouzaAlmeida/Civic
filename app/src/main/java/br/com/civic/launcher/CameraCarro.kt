@@ -59,6 +59,52 @@ object CameraCarro {
     fun automaticoPausado(ctx: Context): Boolean = ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).getBoolean("auto_pausado", false)
     fun pausarAutomatico(ctx: Context, pausado: Boolean) { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).edit().putBoolean("auto_pausado", pausado).apply() }
 
+    // ---------- conexão automática (sugestão de rede) ----------
+
+    var situacaoSugestao by mutableStateOf<String?>(null)
+        private set
+    fun sugestaoAtiva(ctx: Context): Boolean = ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).getBoolean("sugestao", false)
+
+    /**
+     * Pede ao Android que conecte sozinho no Wi-Fi da câmera sempre que ela estiver no ar. O dono aprova UMA vez (notificação
+     * "permitir sugestões de rede") e depois não há mais janela de Cancelar/Conectar. Pode derrubar o Wi-Fi atual da multimídia.
+     */
+    fun ativarSugestao(context: Context) {
+        val ctx = context.applicationContext
+        if (Build.VERSION.SDK_INT < 29) { situacaoSugestao = "Precisa do Android 10 ou mais novo."; return }
+        val wm = ctx.getSystemService(android.net.wifi.WifiManager::class.java)
+        val sug = android.net.wifi.WifiNetworkSuggestion.Builder().setSsid(ssid(ctx)).apply { if (senha(ctx).isNotEmpty()) setWpa2Passphrase(senha(ctx)) }.build()
+        runCatching { wm.removeNetworkSuggestions(listOf(sug)) }
+        val r = runCatching { wm.addNetworkSuggestions(listOf(sug)) }.getOrElse { situacaoSugestao = "O Android recusou: ${it.message}"; return }
+        situacaoSugestao = when (r) {
+            android.net.wifi.WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS -> {
+                ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).edit().putBoolean("sugestao", true).apply()
+                pausarAutomatico(ctx, false)
+                "Pronto. Se o Android mostrar uma notificação para permitir sugestões de rede, toque em Permitir (só uma vez). Depois, com o Wi-Fi da câmera ligado, ele conecta sozinho."
+            }
+            android.net.wifi.WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED -> "O Android bloqueou: permita sugestões de rede para este app em Configurações > Apps > Civic Renatin (ou Configurações > Wi-Fi > Preferências)."
+            else -> "O Android respondeu código $r."
+        }
+    }
+
+    fun desativarSugestao(context: Context) {
+        val ctx = context.applicationContext
+        if (Build.VERSION.SDK_INT < 29) return
+        val wm = ctx.getSystemService(android.net.wifi.WifiManager::class.java)
+        runCatching { wm.removeNetworkSuggestions(emptyList()) } // lista vazia = remove todas as sugestões do app
+        ctx.getSharedPreferences("camera", Context.MODE_PRIVATE).edit().putBoolean("sugestao", false).apply()
+        situacaoSugestao = "Conexão automática desligada."
+    }
+
+    /** A multimídia já está conectada no Wi-Fi da câmera? Devolve a rede. */
+    @Suppress("DEPRECATION")
+    private fun redeConectada(ctx: Context): Network? {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val wm = ctx.getSystemService(android.net.wifi.WifiManager::class.java)
+        val atual = runCatching { wm.connectionInfo?.ssid?.trim('"') }.getOrNull()
+        return if (atual == ssid(ctx)) cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true } else null
+    }
+
     private fun linha(t: String) { principal.post { linhas += t } }
 
     /** Endereço da câmera descoberto na sondagem (192.168.1.1 na M550 Pro). */
@@ -102,17 +148,20 @@ object CameraCarro {
             ?.takeIf { atual == ssid(ctx) }?.let { marcas.put("modo", "wifi_ja_conectado"); marcar("wifi_conectado_ms"); redeAoVivo = it; situacaoAoVivo = null; return }
         if (Build.VERSION.SDK_INT < 29) { situacaoAoVivo = "Ligue o Wi-Fi da câmera nas Configurações do Android."; return }
         pausarAutomatico(ctx, false) // o dono acionou a câmera: pode pedir a permissão de novo
-        if (wifiVisivel(ctx)) { pedirAoVivo(ctx); return }
+        if (wifiVisivel(ctx) && !sugestaoAtiva(ctx)) { pedirAoVivo(ctx); return }
         // A câmera não inicia com o Wi-Fi ligado: sem a rede dela no ar, o pedido do Android só atrapalharia a tela.
-        situacaoAoVivo = "Procurando o Wi-Fi da câmera…"
+        // Com a conexão automática ligada, dá tempo ao Android de conectar sozinho antes de pedir.
+        situacaoAoVivo = if (sugestaoAtiva(ctx)) "Aguardando a conexão automática com o Wi-Fi da câmera…" else "Procurando o Wi-Fi da câmera…"
         buscarRedes(ctx)
         cbAoVivo = object : ConnectivityManager.NetworkCallback() {} // marca "em andamento" para não repetir o toque
         principal.postDelayed({
             if (cbAoVivo == null) return@postDelayed // o vídeo foi fechado nesse meio-tempo
             cbAoVivo = null
-            if (wifiVisivel(ctx)) pedirAoVivo(ctx)
+            val ja = redeConectada(ctx)
+            if (ja != null) { marcas.put("modo", "sugestao_conectada"); marcar("wifi_conectado_ms"); redeAoVivo = ja; situacaoAoVivo = null }
+            else if (wifiVisivel(ctx)) pedirAoVivo(ctx)
             else situacaoAoVivo = "Wi-Fi da câmera não encontrado. Ligue o Wi-Fi da câmera (botão da câmera) e abra o vídeo de novo."
-        }, 4_000)
+        }, if (sugestaoAtiva(ctx)) 8_000L else 4_000L)
     }
 
     private fun pedirAoVivo(ctx: Context) {

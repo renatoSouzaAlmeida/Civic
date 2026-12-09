@@ -539,3 +539,5 @@ Ideia: o celular conectado por Bluetooth à multimídia manda para a launcher as
 
 ## Pedido de conexão da câmera (pedido do dono em 09/12/2026)
 - [x] **O Android não pergunta mais à toa:** (1) o app só pede a conexão ao Wi-Fi da câmera se a rede dela aparecer na lista de redes (a câmera não liga o Wi-Fi sozinha); no vídeo ao vivo, procura por até 4 s e, se não achar, mostra "Wi-Fi da câmera não encontrado" em vez de abrir a janela; (2) a gravação por evento (frenagem, colisão…) que pedia sozinha agora, ao ser cancelada, **pausa os pedidos automáticos** e só volta a pedir quando o dono aciona a câmera (ao vivo, testar ou gravar um trecho).
+
+- [x] **Conexão automática com a câmera (WifiNetworkSuggestion)** (09/12/2026): Config. > Câmera > "Ligar conexão automática". O Android pede a permissão uma única vez; depois conecta sozinho no Wi-Fi da câmera sempre que ela estiver no ar (sem a janela Cancelar/Conectar). O vídeo ao vivo espera até 8 s a conexão automática antes de pedir manualmente; a gravação por evento já usa a rede quando conectada. Risco: pode derrubar o Wi-Fi da multimídia (CarPlay/Android Auto sem fio). **Validar no carro.**
