@@ -26,7 +26,7 @@ import java.util.Calendar
 import br.com.civic.launcher.ui.CivicTheme
 import br.com.civic.launcher.ui.HomeScreen
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private lateinit var monitor: MediaMonitor
     private lateinit var atualizador: Atualizador
     private lateinit var sensores: Sensores

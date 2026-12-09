@@ -69,6 +69,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Aparece no seletor de apps da tela dividida (a entrada HOME é escondida dessa lista pelo sistema quando o app é o launcher padrão). -->
+        <activity
+            android:name=".MainActivityDividida"
+            android:exported="true"
+            android:label="Civic Renatin"
+            android:taskAffinity="br.com.civic.launcher.dividida"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Acesso às sessões de mídia (capa, faixa e controles do Spotify). -->
         <service
             android:name=".MediaListenerService"
