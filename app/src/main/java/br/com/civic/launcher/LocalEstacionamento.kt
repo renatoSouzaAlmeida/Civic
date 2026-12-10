@@ -126,7 +126,7 @@ class LocalEstacionamento private constructor(private val ctx: Context) {
         gravar(novo)
         viajando = false
         if (rapido) {
-            avisar(novo, manual) // ignição caindo: manda já, só com as coordenadas
+            avisar(novo, manual, rapido = true) // ignição caindo: manda já, só com as coordenadas (sem esperar nenhum geocodificador)
             // Depois, com o endereço (quando houver rede), manda um complemento curto.
             fila.execute {
                 val endereco = endereco(local.latitude, local.longitude) ?: return@execute
@@ -145,13 +145,13 @@ class LocalEstacionamento private constructor(private val ctx: Context) {
     /** Reenvia a localização salva para o Telegram. */
     fun reenviar() { atual?.let { avisar(it) } }
 
-    private fun avisar(e: Estacionamento, manual: Boolean = false, simulado: Boolean = false) {
+    private fun avisar(e: Estacionamento, manual: Boolean = false, simulado: Boolean = false, rapido: Boolean = false) {
         val minutos = e.idadePosicaoMs / 60_000
         val idade = if (minutos >= 10) "\n⚠️ Último sinal de GPS há $minutos min: a posição pode estar um pouco defasada." else ""
         val texto = (if (simulado) "🧪 SIMULAÇÃO\n" else "") + (if (e.desconhecido) "❓ LOCAL DESCONHECIDO: o carro nunca ficou estacionado por aqui.\n" else "") + "🅿️ Carro estacionado" + (e.endereco?.let { " em $it" } ?: "") +
             "\n📍 %.5f, %.5f".format(Locale.US, e.lat, e.lon) +
             "\n🗺️ https://maps.google.com/?q=%.6f,%.6f".format(Locale.US, e.lat, e.lon) + idade
-        Nuvem.obter(ctx).avisarLocalizacao(e.lat, e.lon, texto, e.data, e.endereco, e.idadePosicaoMs / 1000, manual, simulado, desconhecido = e.desconhecido)
+        Nuvem.obter(ctx).avisarLocalizacao(e.lat, e.lon, texto, e.data, e.endereco, e.idadePosicaoMs / 1000, manual, simulado, desconhecido = e.desconhecido, rapido = rapido)
     }
 
     /** Última posição conhecida (GPS do sistema ou guardada pelo app), para o resumo enviado à nuvem. */

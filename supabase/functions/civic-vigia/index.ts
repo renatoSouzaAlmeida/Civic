@@ -8,7 +8,7 @@ const URL_BASE = Deno.env.get("SUPABASE_URL")!;
 const CHAVE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BOT = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const db = { apikey: CHAVE, Authorization: `Bearer ${CHAVE}`, "Content-Type": "application/json" };
-const SILENCIO_MS = 3 * 60_000;      // sem sinal há mais de 3 min...
+const SILENCIO_MS = 75_000;           // sem sinal há mais de 75 s (o carro manda sinal a cada ~16 s)...
 const MAX_MS = 3 * 3600_000;          // ...e há menos de 3 h (mais velho que isso, não é mais "acabou de estacionar")
 
 // deno-lint-ignore no-explicit-any

@@ -311,11 +311,11 @@ class Nuvem private constructor(ctx: Context) {
     /** Avisa onde o carro foi estacionado: registra no sininho e manda o texto e o pino do mapa ao Telegram. */
     fun avisarLocalizacao(lat: Double, lon: Double, mensagem: String, data: Long = System.currentTimeMillis(), endereco: String? = null, idadeGpsS: Long = 0, manual: Boolean = false, simulado: Boolean = false,
         /** "evento" = aviso de segurança com mapa (não entra no histórico de estacionamentos). */
-        origem: String? = null, tipo: String? = null, desconhecido: Boolean = false) {
+        origem: String? = null, tipo: String? = null, desconhecido: Boolean = false, rapido: Boolean = false) {
         central.registrar(tipo ?: "estacionamento", mensagem.lineSequence().firstOrNull { it.isNotBlank() && !it.startsWith("🧪") } ?: mensagem)
         if (!avisosLigados) return
         funcao(JSONObject().put("acao", "localizacao").put("tipo", tipo ?: if (simulado) "simulacao" else "estacionamento").put("mensagem", mensagem).put("lat", lat).put("lon", lon)
-            .put("data", data).put("idade_gps_s", idadeGpsS).put("origem", origem ?: if (simulado) "simulado" else if (manual) "manual" else "auto").put("desconhecido", desconhecido).also { o -> endereco?.let { o.put("endereco", it) } }) { }
+            .put("data", data).put("idade_gps_s", idadeGpsS).put("origem", origem ?: if (simulado) "simulado" else if (manual) "manual" else "auto").put("desconhecido", desconhecido).also { o -> if (rapido) o.put("rapido", true) }.also { o -> endereco?.let { o.put("endereco", it) } }) { }
     }
 
     /**
@@ -374,6 +374,8 @@ class Nuvem private constructor(ctx: Context) {
      */
     private fun completarEndereco(corpo: JSONObject) {
         if (corpo.optString("acao") !in ACOES_NA_FILA) return
+        // Ignição caindo: a central apaga em segundos, então o aviso sai já, sem esperar o geocodificador (o endereço vai num complemento).
+        if (corpo.optBoolean("rapido")) { corpo.remove("rapido"); return }
         val msg = corpo.optString("mensagem")
         if (msg.contains("🏠")) return
         val m = Regex("maps\\.google\\.com/\\?q=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)").find(msg) ?: return
