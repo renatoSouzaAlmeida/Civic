@@ -59,6 +59,13 @@ internal fun RotinaDiariaConfig() {
     if (novo || editando != null) DialogoRotina(editando, rotinas) { novo = false; editando = null }
 }
 
+/** Última posição conhecida (GPS, rede ou passiva), a mais recente entre elas; null sem permissão ou sem posição. */
+@android.annotation.SuppressLint("MissingPermission")
+private fun localAtual(ctx: android.content.Context): android.location.Location? {
+    val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return null
+    return runCatching { lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time } }.getOrNull()
+}
+
 private fun diasTexto(dias: Int): String = when {
     dias == Rotina.DIAS_UTEIS -> "Seg a Sex"
     dias == 0b1111111 -> "Todos os dias"
@@ -81,7 +88,18 @@ private fun DialogoRotina(rotina: Rotina?, rotinas: Rotinas, aoFechar: () -> Uni
                     Campo("Início", inicio, Modifier.weight(1f), mascara = Mascara.Hora) { inicio = it }
                     Campo("Fim", fim, Modifier.weight(1f), mascara = Mascara.Hora) { fim = it }
                 }
-                Campo("Local (nome ou endereço)", destino) { destino = it.take(120) }
+                Campo("Local (nome, endereço ou coordenadas)", destino) { destino = it.take(120) }
+                val ctxLocal = LocalContext.current
+                BotaoPilula("Usar o local atual (GPS)", Icons.Filled.MyLocation, Modifier.fillMaxWidth()) {
+                    val p = localAtual(ctxLocal)
+                    if (p == null) android.widget.Toast.makeText(ctxLocal, "Sem sinal de GPS agora. Tente de novo ao ar livre.", android.widget.Toast.LENGTH_LONG).show()
+                    else {
+                        val coord = "%.6f,%.6f".format(java.util.Locale.US, p.latitude, p.longitude)
+                        // Mantém o nome que você já digitou (ex.: "Escola da Ana") e acrescenta a posição entre parênteses.
+                        val nome = destino.replace(Regex("\\s*\\(?-?\\d+\\.\\d+,\\s*-?\\d+\\.\\d+\\)?"), "").trim()
+                        destino = if (nome.isEmpty()) "Local atual ($coord)" else "$nome ($coord)"
+                    }
+                }
                 Text("Dias da semana", color = Cores.TextoSuave, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Rotina.NOMES_DIAS.forEachIndexed { i, nome ->

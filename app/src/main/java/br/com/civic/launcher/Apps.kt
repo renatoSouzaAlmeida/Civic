@@ -50,9 +50,13 @@ fun Context.abrirNavegacaoComPainel() {
 fun Context.navegarPara(destino: String) {
     if (!emTelaDividida() && !iniciarPainel()) return
     val mapa = Configuracoes.obter(this).mapa
+    // Local salvo pelo GPS ("Escola (-15.800000,-47.900000)"): navega pelas coordenadas, que os dois mapas entendem.
+    val coord = Regex("(-?\\d+\\.\\d+),\\s*(-?\\d+\\.\\d+)").find(destino)?.let { "${it.groupValues[1]},${it.groupValues[2]}" }
     val intent = when (mapa) {
-        MapaPreferido.Waze -> Intent(Intent.ACTION_VIEW, Uri.parse("waze://?q=${Uri.encode(destino)}&navigate=yes"))
-        else -> Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(destino)}"))
+        MapaPreferido.Waze ->
+            if (coord != null) Intent(Intent.ACTION_VIEW, Uri.parse("waze://?ll=$coord&navigate=yes"))
+            else Intent(Intent.ACTION_VIEW, Uri.parse("waze://?q=${Uri.encode(destino)}&navigate=yes"))
+        else -> Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(coord ?: destino)}"))
     }
     if (emTelaDividida()) Direcao.iniciar(this, intent.setPackage(mapa.pacote))
     else runCatching { startActivity(intent.setPackage(mapa.pacote)) }.onFailure { abrirNavegacao() }

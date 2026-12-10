@@ -82,6 +82,30 @@ fun TelaConfig() {
             Secao("Painel de direção") {
                 OpcoesPainelDirecao()
             }
+            Secao("Avisos sonoros") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Opcao("Ligados", config.vozAlertas, Modifier.weight(1f)) { config.salvarVoz(true) }
+                    Opcao("Desligados", !config.vozAlertas, Modifier.weight(1f)) { config.salvarVoz(false) }
+                }
+                Text("Desligados, o app não fala nenhum aviso (motor, fadiga, colisão). Os avisos continuam na tela e no Telegram. Também dá para ligar e desligar pelo alto-falante na barra do topo.", color = Cores.TextoSuave, fontSize = 13.sp)
+            }
+            Secao("Mapa de navegação") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MapaPreferido.entries.forEach { m ->
+                        Opcao(m.rotulo, config.mapa == m, Modifier.weight(1f)) { config.salvarMapa(m) }
+                    }
+                }
+                Campo("Endereço de Casa (opcional)", config.enderecoCasa) { config.salvarEnderecoCasa(it) }
+                Campo("Endereço do Trabalho (opcional)", config.enderecoTrabalho) { config.salvarEnderecoTrabalho(it) }
+                Text(
+                    "No Waze, sem endereço o app usa seus favoritos Casa e Trabalho. No Google Maps, o endereço é necessário.",
+                    color = Cores.TextoSuave, fontSize = 13.sp,
+                )
+            }
+            RotinaDiariaConfig()
+            SecaoCalendario()
+            MusicaAoLigar()
+            VolumeAuto()
             Secao("Sistema") {
                 BotaoPilula("Configurações do Android", Icons.Filled.Settings, Modifier.fillMaxWidth()) {
                     ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -100,13 +124,6 @@ fun TelaConfig() {
             }
         }
         val direita: @Composable ColumnScope.() -> Unit = {
-            Secao("Avisos sonoros") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Opcao("Ligados", config.vozAlertas, Modifier.weight(1f)) { config.salvarVoz(true) }
-                    Opcao("Desligados", !config.vozAlertas, Modifier.weight(1f)) { config.salvarVoz(false) }
-                }
-                Text("Desligados, o app não fala nenhum aviso (motor, fadiga, colisão). Os avisos continuam na tela e no Telegram. Também dá para ligar e desligar pelo alto-falante na barra do topo.", color = Cores.TextoSuave, fontSize = 13.sp)
-            }
             Secao("Segurança") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Opcao("Vigia total: ligado", config.vigiaTotal, Modifier.weight(1f)) { config.salvarVigia(true) }
@@ -184,25 +201,8 @@ fun TelaConfig() {
             }
             SecaoGeofence()
             SecaoSos()
-            SecaoCalendario()
             SecaoCaixaPreta()
             SecaoTpms()
-            Secao("Mapa de navegação") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MapaPreferido.entries.forEach { m ->
-                        Opcao(m.rotulo, config.mapa == m, Modifier.weight(1f)) { config.salvarMapa(m) }
-                    }
-                }
-                Campo("Endereço de Casa (opcional)", config.enderecoCasa) { config.salvarEnderecoCasa(it) }
-                Campo("Endereço do Trabalho (opcional)", config.enderecoTrabalho) { config.salvarEnderecoTrabalho(it) }
-                Text(
-                    "No Waze, sem endereço o app usa seus favoritos Casa e Trabalho. No Google Maps, o endereço é necessário.",
-                    color = Cores.TextoSuave, fontSize = 13.sp,
-                )
-            }
-            RotinaDiariaConfig()
-            MusicaAoLigar()
-            VolumeAuto()
             AvisosCelular()
             SecaoNotificacoesSistema()
             SecaoCamera()
