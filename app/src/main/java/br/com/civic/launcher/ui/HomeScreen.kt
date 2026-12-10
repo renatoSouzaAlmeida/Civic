@@ -79,7 +79,11 @@ fun HomeScreen(
         val dock = config.estiloMenu == EstiloMenu.Dock
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // Com o dock, o conteúdo para acima dele (nada fica escondido embaixo do dock).
-            Box(Modifier.fillMaxSize().padding(bottom = if (dock) ALTURA_DOCK + 10.dp else 0.dp)) {
+            // Janela estreita (tela dividida): os botões flutuantes (notificações, análise geral, estacionado) ganham a própria faixa
+            // embaixo, em vez de cobrir o Spotify e os outros cartões.
+            val estreita = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
+            val faixaBotoes = if (estreita && (br.com.civic.launcher.Direcao.aberta || tela == Tela.Inicio || tela == Tela.Central)) 56.dp else 0.dp
+            Box(Modifier.fillMaxSize().padding(bottom = (if (dock) ALTURA_DOCK + 10.dp else 0.dp) + faixaBotoes)) {
                 if (br.com.civic.launcher.Direcao.aberta) CockpitDividido(obd, monitor, sensores)
                 else when (tela) {
                     Tela.Inicio -> TelaInicio(monitor, sensores, obd)
