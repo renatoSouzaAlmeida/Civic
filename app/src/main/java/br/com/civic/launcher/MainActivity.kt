@@ -64,6 +64,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         inicioMs = SystemClock.elapsedRealtime()
+        conferirTamanho(resources.configuration)
         br.com.civic.launcher.obd.PerfilVeiculo.iniciar(this)
         // O OBD é o que mais demora para ficar pronto: começa a conectar antes de montar o resto.
         obd = ObdMonitor.obter(this)
@@ -103,6 +104,27 @@ open class MainActivity : ComponentActivity() {
             }
         }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (faltando.isNotEmpty()) pedirPermissoes.launch(faltando.toTypedArray())
+    }
+
+    // Tela dividida: a janela muda de tamanho sem recriar a Activity (configChanges) e algumas multimídias deixam a Home com o layout antigo
+    // (cortada, com faixa vazia). Ao mudar o tamanho de verdade, a Activity é recriada para medir tudo de novo na janela certa.
+    private var larguraDp = 0
+    private var alturaDp = 0
+    private fun conferirTamanho(c: android.content.res.Configuration) {
+        if (larguraDp == 0) { larguraDp = c.screenWidthDp; alturaDp = c.screenHeightDp; return }
+        if (kotlin.math.abs(c.screenWidthDp - larguraDp) < 40 && kotlin.math.abs(c.screenHeightDp - alturaDp) < 40) return
+        larguraDp = c.screenWidthDp; alturaDp = c.screenHeightDp
+        principal.removeCallbacks(recriar)
+        principal.postDelayed(recriar, 400)
+    }
+    private val recriar = Runnable { if (!isFinishing && !isDestroyed) recreate() }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        conferirTamanho(newConfig)
+    }
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        conferirTamanho(newConfig)
     }
 
     private fun horaAtual() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)

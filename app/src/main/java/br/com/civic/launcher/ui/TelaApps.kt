@@ -36,8 +36,9 @@ private fun listarApps(ctx: Context): List<AppInfo> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, 0)
+        // O próprio app só some da lista na entrada principal; a entrada da tela dividida fica (abri-la uma vez a coloca nos "recentes" da multimídia).
+        .filter { it.activityInfo.packageName != ctx.packageName || it.activityInfo.name.endsWith("MainActivityDividida") }
         .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm).toBitmap(96, 96).asImageBitmap()) }
-        .filter { it.pacote != ctx.packageName }
         .distinctBy { it.pacote }
         .sortedBy { it.nome.lowercase() }
 }

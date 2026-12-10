@@ -73,7 +73,7 @@
         <activity
             android:name=".MainActivityDividida"
             android:exported="true"
-            android:label="Civic Renatin"
+            android:label="Civic Renatin (tela dividida)"
             android:taskAffinity="br.com.civic.launcher.dividida"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
