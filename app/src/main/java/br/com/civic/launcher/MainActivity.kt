@@ -10,6 +10,11 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
@@ -91,7 +96,12 @@ open class MainActivity : ComponentActivity() {
             // Mede a abertura (vai para a nuvem junto com o registro de aberturas): tempo da criação da tela até a Home desenhada.
             if (savedInstanceState == null) LaunchedEffect(Unit) { Abertura.registrar(this@MainActivity, "Home pronta em ${SystemClock.elapsedRealtime() - inicioMs} ms") }
             CivicTheme(modoTema.escuro(hora) || (modoTema == ModoTema.Automatico && lanterna)) {
-                HomeScreen(monitor, atualizador, sensores, obd, modoTema) { alternarTema() }
+                // Tela dividida em multimídia que não redimensiona a janela: o outro app cobre uma faixa da Home; o recuo evita desenhar embaixo dele.
+                val d = androidx.compose.ui.platform.LocalDensity.current.density
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize().padding(
+                        start = (recorte.left / d).dp, top = (recorte.top / d).dp, end = (recorte.right / d).dp, bottom = (recorte.bottom / d).dp)
+                ) { HomeScreen(monitor, atualizador, sensores, obd, modoTema) { alternarTema() } }
             }
         }
 
@@ -138,6 +148,41 @@ open class MainActivity : ComponentActivity() {
         principal.removeCallbacks(recriar)
         principal.postDelayed(recriar, 400)
     }
+    // Quanto da janela está coberto por outro app (px: esquerda, topo, direita, baixo). Medido pelo serviço de acessibilidade.
+    private var recorte by androidx.compose.runtime.mutableStateOf(android.graphics.Rect())
+    private val medirCobertura = object : Runnable {
+        override fun run() {
+            runCatching { medir() }
+            principal.postDelayed(this, 800)
+        }
+    }
+    private fun medir() {
+        val lista = DivisorTelaService.janelas() ?: return
+        val v = window.decorView
+        if (v.width == 0) return
+        val pos = IntArray(2).also { v.getLocationOnScreen(it) }
+        val minha = android.graphics.Rect(pos[0], pos[1], pos[0] + v.width, pos[1] + v.height)
+        val livre = android.graphics.Rect(minha)
+        val idx = lista.indexOfFirst { it.first == packageName }
+        // Só as janelas acima da minha na pilha cobrem alguma parte dela.
+        for ((pacote, r) in lista.take(if (idx < 0) 0 else idx)) {
+            if (pacote == packageName) continue
+            val i = android.graphics.Rect()
+            if (!i.setIntersect(minha, r)) continue
+            val larga = i.width() >= minha.width() * 0.9; val alta = i.height() >= minha.height() * 0.9
+            if (larga && i.top <= minha.top + 8) livre.top = maxOf(livre.top, i.bottom)
+            else if (larga && i.bottom >= minha.bottom - 8) livre.bottom = minOf(livre.bottom, i.top)
+            else if (alta && i.left <= minha.left + 8) livre.left = maxOf(livre.left, i.right)
+            else if (alta && i.right >= minha.right - 8) livre.right = minOf(livre.right, i.left)
+        }
+        val novo = android.graphics.Rect(livre.left - minha.left, livre.top - minha.top, minha.right - livre.right, minha.bottom - livre.bottom)
+        if (novo != recorte) {
+            recorte = novo
+            Abertura.registrar(this, "cobertura recorte=${novo.flattenToString()} janelas=" + lista.joinToString(";") { "${it.first.substringAfterLast('.')}${it.second.flattenToString()}" })
+        }
+    }
+    override fun onResume() { super.onResume(); principal.post(medirCobertura) }
+    override fun onPause() { principal.removeCallbacks(medirCobertura); super.onPause() }
     private val recriar = Runnable { if (!isFinishing && !isDestroyed) recreate() }
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)

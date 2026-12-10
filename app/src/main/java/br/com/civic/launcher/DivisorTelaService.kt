@@ -28,6 +28,16 @@ class DivisorTelaService : AccessibilityService() {
         @Volatile private var instancia: DivisorTelaService? = null
         fun ativo() = instancia != null
         /** Liga ou desliga a tela dividida do sistema. Devolve false se o serviço não está ligado ou o sistema recusou. */
+        /** Janelas de aplicativos na tela, da de cima para a de baixo: (pacote, retângulo na tela). Só o tamanho e a posição, nunca o conteúdo. */
+        fun janelas(): List<Pair<String, android.graphics.Rect>>? = instancia?.let { s ->
+            runCatching {
+                s.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.map { w ->
+                    val r = android.graphics.Rect(); w.getBoundsInScreen(r)
+                    val pacote = w.root?.packageName?.toString() ?: "?"
+                    pacote to r
+                }
+            }.getOrNull()
+        }
         fun alternarDivisao(): Boolean = instancia?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
     }
 }
