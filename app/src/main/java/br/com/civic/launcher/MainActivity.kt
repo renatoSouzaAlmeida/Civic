@@ -110,7 +110,28 @@ open class MainActivity : ComponentActivity() {
     // (cortada, com faixa vazia). Ao mudar o tamanho de verdade, a Activity é recriada para medir tudo de novo na janela certa.
     private var larguraDp = 0
     private var alturaDp = 0
+    // Diagnóstico da tela dividida: geometria da janela a cada mudança (vai para civic_relatorios, tipo abertura_launcher).
+    private var ultimaGeometria = ""
+    private fun registrarJanela(motivo: String) {
+        window.decorView.post {
+            runCatching {
+                val c = resources.configuration
+                val d = resources.displayMetrics.density
+                val real = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(real)
+                val pos = IntArray(2).also { window.decorView.getLocationOnScreen(it) }
+                val ins = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                val janela = if (Build.VERSION.SDK_INT >= 30) windowManager.currentWindowMetrics.bounds.flattenToString() else "?"
+                val g = "janela[$motivo] cfg=${c.screenWidthDp}x${c.screenHeightDp}dp dens=$d real=${real.widthPixels}x${real.heightPixels}px " +
+                    "decor=${window.decorView.width}x${window.decorView.height}@${pos[0]},${pos[1]} bounds=$janela " +
+                    "multi=$isInMultiWindowMode insets=${ins?.top},${ins?.bottom},${ins?.left},${ins?.right} ${this::class.java.simpleName}"
+                if (g.substringAfter("] ") != ultimaGeometria) { ultimaGeometria = g.substringAfter("] "); Abertura.registrar(this, g) }
+            }
+        }
+    }
+
     private fun conferirTamanho(c: android.content.res.Configuration) {
+        registrarJanela("config")
         if (larguraDp == 0) { larguraDp = c.screenWidthDp; alturaDp = c.screenHeightDp; return }
         if (kotlin.math.abs(c.screenWidthDp - larguraDp) < 40 && kotlin.math.abs(c.screenHeightDp - alturaDp) < 40) return
         larguraDp = c.screenWidthDp; alturaDp = c.screenHeightDp
@@ -132,6 +153,11 @@ open class MainActivity : ComponentActivity() {
     private fun alternarTema() {
         modoTema = modoTema.proximo()
         ModoTema.salvar(this, modoTema)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) registrarJanela("foco")
     }
 
     // Reinicia ao voltar das Configurações (onde o acesso às notificações é concedido).
