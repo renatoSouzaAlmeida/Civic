@@ -98,7 +98,8 @@ enum class TamanhoPainel(val fracaoLargura: Float, val alturaFaixaDp: Int, val r
 enum class EstiloPainel(val rotulo: String, val descricao: String) {
     Classico("Clássico", "Velocidade e Spotify (o de sempre)."),
     Completo("Completo", "Velocímetro grande, setas e farol, leituras do carro, viagem, clima e o Spotify com a capa."),
-    Cartoes("Cartões", "Tudo em cartões: velocidade, rpm, motor, tensão, combustível, consumo, autonomia, viagem, clima e Spotify.");
+    Cartoes("Cartões", "Tudo em cartões: velocidade, rpm, motor, tensão, combustível, consumo, autonomia, viagem, clima e Spotify."),
+    Dividido("Dividido", "Duas áreas: o Spotify de um lado e, do outro, velocidade, setas e farol, dados do motor e atalhos do carro (volume, mudo, estacionado).");
 
     companion object {
         fun ler(ctx: Context): EstiloPainel = runCatching { valueOf(ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE).getString("estilo_painel", null) ?: "") }.getOrDefault(Classico)

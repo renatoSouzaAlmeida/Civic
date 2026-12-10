@@ -2,6 +2,7 @@ package br.com.civic.launcher.ui
 
 import br.com.civic.launcher.obd.VelocidadeVeiculo
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,7 +121,8 @@ internal fun PainelNovo(sensores: Sensores, monitor: MediaMonitor, obd: ObdMonit
         val faixa = w > h
         Column(Modifier.fillMaxSize()) {
             barra(faixa)
-            if (faixa) Faixa(sensores, monitor, obd, l, fundoEscuro, w, Modifier.weight(1f).fillMaxWidth().padding(8.dp))
+            if (estilo == EstiloPainel.Dividido && h >= 200.dp) Dividido(sensores, monitor, obd, l, fundoEscuro, faixa, Modifier.weight(1f).fillMaxWidth().padding(8.dp))
+            else if (faixa) Faixa(sensores, monitor, obd, l, fundoEscuro, w, Modifier.weight(1f).fillMaxWidth().padding(8.dp))
             else if (estilo == EstiloPainel.Completo) Completo(sensores, monitor, obd, l, fundoEscuro, w, Modifier.weight(1f).fillMaxWidth().padding(10.dp))
             else Cartoes(sensores, monitor, obd, l, fundoEscuro, w, Modifier.weight(1f).fillMaxWidth().padding(10.dp))
         }
@@ -140,6 +143,57 @@ private fun Grade(itens: List<LeituraPainel>, colunas: Int, fundoEscuro: Boolean
                 repeat(colunas - linha.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+/** Dividido: o Spotify de um lado e o carro do outro (velocidade, setas e farol, dados do motor e atalhos). Lado a lado na faixa larga; um sobre o outro na coluna. */
+@Composable
+private fun Dividido(sensores: Sensores, monitor: MediaMonitor, obd: ObdMonitor, l: Map<String, LeituraPainel>, fundoEscuro: Boolean, lado: Boolean, modifier: Modifier) {
+    val musica = Modifier.clip(RoundedCornerShape(18.dp)).background(corCartao(fundoEscuro)).padding(10.dp)
+    val carro: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1.2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VelocimetroPainel(sensores, obd, Modifier.weight(1f).fillMaxHeight())
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    IndicadoresVeiculo(obd, tamanho = 34.dp)
+                    SeloEco(fundoEscuro)
+                }
+            }
+            Grade(listOf("rpm", "motor", "tensao", "combustivel").map { l.getValue(it) }, 4, fundoEscuro, Modifier.fillMaxWidth(), alturaLinha = 62.dp)
+            AtalhosCarro(sensores, obd, fundoEscuro)
+        }
+    }
+    if (lado) Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SpotifyGrande(monitor, Modifier.weight(1f).fillMaxHeight().then(musica))
+        carro(Modifier.weight(1.3f).fillMaxHeight())
+    } else Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SpotifyGrande(monitor, Modifier.weight(1f).fillMaxWidth().then(musica))
+        carro(Modifier.weight(1.3f).fillMaxWidth())
+    }
+}
+
+/** Atalhos do carro dentro do painel: volume, mudo e "Estacionado" (este só aparece com o carro parado). */
+@Composable
+private fun AtalhosCarro(sensores: Sensores, obd: ObdMonitor, fundoEscuro: Boolean) {
+    val ctx = LocalContext.current
+    val som = remember { ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
+    fun volume(direcao: Int) = runCatching { som.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direcao, android.media.AudioManager.FLAG_SHOW_UI) }
+    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Atalho(Icons.Filled.VolumeDown, "Volume −", fundoEscuro, Modifier.weight(1f)) { volume(android.media.AudioManager.ADJUST_LOWER) }
+        Atalho(Icons.Filled.VolumeOff, "Mudo", fundoEscuro, Modifier.weight(1f)) { volume(android.media.AudioManager.ADJUST_TOGGLE_MUTE) }
+        Atalho(Icons.Filled.VolumeUp, "Volume +", fundoEscuro, Modifier.weight(1f)) { volume(android.media.AudioManager.ADJUST_RAISE) }
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { BotaoEstacionado(sensores, obd, Modifier) }
+    }
+}
+
+@Composable
+private fun Atalho(icone: ImageVector, rotulo: String, fundoEscuro: Boolean, modifier: Modifier, aoTocar: () -> Unit) {
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(corCartao(fundoEscuro)).clickable(onClick = aoTocar),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icone, rotulo, tint = Cores.Texto, modifier = Modifier.size(26.dp))
+        Text(rotulo, color = Cores.TextoSuave, fontSize = 11.sp, maxLines = 1, softWrap = false)
     }
 }
 
