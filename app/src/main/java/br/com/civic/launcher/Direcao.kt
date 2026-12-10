@@ -38,7 +38,7 @@ object Direcao {
     /** Abre o cockpit e coloca o mapa ao lado. [intentMapa] opcional leva direto a um destino (Casa, Trabalho, rotina). */
     fun iniciar(ctx: Context, intentMapa: Intent? = null) {
         if (br.com.civic.launcher.ui.janelaDividida(ctx)) { aberta = true; lancarMapa(ctx, intentMapa); return }
-        if (!(DivisorTelaService.ativo() && DivisorTelaService.alternarDivisao())) { aberta = false; semDivisao = true; return }
+        if (!(DivisorTelaService.ativo() && DivisorTelaService.alternarDivisao())) { aberta = false; semDivisaoAviso(ctx, intentMapa); return }
         // O cockpit só aparece depois de a tela realmente dividir; se a multimídia não dividir, nada fica quebrado.
         divididoPorNos = true
         verificarDivisao(ctx, intentMapa, tentativa = 1)
@@ -49,16 +49,27 @@ object Direcao {
             when {
                 br.com.civic.launcher.ui.janelaDividida(ctx) -> { aberta = true; lancarMapa(ctx, intentMapa) }
                 tentativa < 4 -> verificarDivisao(ctx, intentMapa, tentativa + 1)
-                else -> { divididoPorNos = false; aberta = false; semDivisao = true }
+                else -> { divididoPorNos = false; aberta = false; semDivisaoAviso(ctx, intentMapa) }
             }
         }, 800)
     }
 
-    private fun lancarMapa(ctx: Context, intentMapa: Intent?) {
+    /**
+     * A tela não dividiu. Sem o serviço de Acessibilidade ligado, o aviso com o passo a passo aparece uma única vez; nas demais, e sempre
+     * que o serviço já está ligado (a multimídia é que não dividiu), só um aviso curto e o mapa abre normalmente, sem diálogo.
+     */
+    private fun semDivisaoAviso(ctx: Context, intentMapa: Intent?) {
+        val prefs = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
+        if (!DivisorTelaService.ativo() && !prefs.getBoolean("aviso_divisao_visto", false)) { semDivisao = true; return }
+        Toast.makeText(ctx, "A tela não dividiu: use o botão de tela dividida da multimídia. Abrindo o mapa.", Toast.LENGTH_LONG).show()
+        lancarMapa(ctx, intentMapa, lado = false)
+    }
+
+    private fun lancarMapa(ctx: Context, intentMapa: Intent?, lado: Boolean = true) {
         val mapa = Configuracoes.obter(ctx).mapa
         val intent = intentMapa ?: ctx.packageManager.getLaunchIntentForPackage(mapa.pacote)
         if (intent == null) { Toast.makeText(ctx, "App de navegação não instalado: ${mapa.pacote}", Toast.LENGTH_LONG).show(); return }
-        runCatching { ctx.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)) }
+        runCatching { ctx.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (lado) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)) }
     }
 
     /** Fecha o cockpit (e desfaz a divisão, se foi este app que dividiu). */
@@ -67,17 +78,22 @@ object Direcao {
         if (divididoPorNos) { divididoPorNos = false; DivisorTelaService.alternarDivisao() }
     }
 
+    private fun visto(ctx: Context) {
+        semDivisao = false
+        ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE).edit().putBoolean("aviso_divisao_visto", true).apply()
+    }
+
     /** Aviso de como ligar a divisão quando não foi possível dividir sozinho. */
     @Composable
     fun AvisoSemDivisao() {
         if (!semDivisao) return
         val ctx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
-            onDismissRequest = { semDivisao = false },
+            onDismissRequest = { visto(ctx) },
             title = { Text("Dividir a tela", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "A tela não foi dividida. Para ver o mapa ao lado, divida a tela:\n\n" +
+                    "Para ver o mapa ao lado, divida a tela:\n\n" +
                         "• use o botão de tela dividida da multimídia com o Civic Renatin e o mapa, ou\n" +
                         "• ligue o serviço \"Civic Renatin: dividir a tela\" em Acessibilidade para dividir sozinho (Config. > Painel de direção).\n\n" +
                         "Com a tela já dividida, toque em Direção de novo e o mapa abre ao lado.",
@@ -86,11 +102,11 @@ object Direcao {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    semDivisao = false
+                    visto(ctx)
                     runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }) { Text("Abrir Acessibilidade", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { semDivisao = false }) { Text("Entendi", fontSize = 20.sp) } },
+            dismissButton = { TextButton(onClick = { visto(ctx) }) { Text("Entendi", fontSize = 20.sp) } },
         )
     }
 }
