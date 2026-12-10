@@ -242,6 +242,8 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         val ligado = rpm > 400
         var v = atual
         if (v != null && v.demonstracao != demonstracao) { finalizar(); v = null }
+        // Sem nenhuma amostra há mais de 10 min: a viagem anterior acabou; a nova leitura começa outra (não emenda os dois trechos).
+        if (v != null && agora - v.fim > 10 * 60_000) { finalizar(); v = null }
         if (v == null) {
             if (!andando && !ligado) { AlertasMotor.obter(ctx).definirExterna(TipoAlerta.Velocidade, null); return }
             val ant = encerradaPorCambio
@@ -464,6 +466,9 @@ class ComputadorBordo private constructor(private val ctx: Context) {
                 atual = v
                 ultimaAmostra = v.fim
                 ultimaAtividade = v.fim
+                // Estava parada há mais de 5 min quando o app abriu (multimídia desligada à noite): encerra no fim REAL da viagem,
+                // em vez de emendar na próxima partida (uma viagem de 13 h com 19 km).
+                if (System.currentTimeMillis() - v.fim > 5 * 60_000) principal.post { finalizar() }
             }
         }
     }

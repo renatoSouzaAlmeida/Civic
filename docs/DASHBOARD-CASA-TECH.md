@@ -158,3 +158,18 @@ Sugestão de tela: no detalhe da viagem, um cartão "Sinais do carro" com setas 
 - **`civic_partidas`** (tabela): uma linha por partida real do motor (sem demonstração): `partida_em`, `repouso` (V antes de ligar), `minima` (menor tensão no arranque), `carga` (V do alternador 20 s depois, pode ser nulo), `avaliacao` (`Boa`/`Atencao`/`Fraca`). Única por `dispositivo + partida_em`; o app reenvia as últimas 30 e só atualiza a mesma linha. Leitura pela Casa Tech pela política `civic_dash_partidas`.
 - **`civic_status.sincronizacao`** (jsonb): `{fila: {"pontos do trajeto": n, "viagens": n, ...}, falhas, ultimo_ok_s}`. Fila vazia e `falhas` 0 = tudo enviado; `ultimo_ok_s` nulo = nenhum envio desde que o app abriu.
 - Tudo é indício para conversar com a oficina, não diagnóstico; "Sem dados" nunca deve ser mostrado como "normal".
+
+## Viagens detalhadas (view `civic_viagens_detalhe`, desde 10/12/2026)
+
+**Pedido para colar no chat da Casa Tech:** no módulo **Veículo > Viagens**, passe a ler da view **`civic_viagens_detalhe`** (em vez de `civic_viagens`) e mostre cada viagem completa:
+
+- **Origem → Destino:** `origem_nome` (nome do lugar, ex.: "Escola Anchieta") em destaque e `origem_endereco` / `destino_endereco` (endereço curto "rua, bairro, cidade - UF") embaixo. `origem` e `destino` já vêm prontos (nome · endereço, ou coordenadas se ainda não houver endereço; o endereço é preenchido sozinho em alguns minutos). Não mostrar o endereço gigante: usar estes campos.
+- **Tempo:** `inicio`, `fim`, `duracao_s`, `em_movimento_s`, `parado_s`, `marcha_lenta_s`. Se `duracao_suspeita = true`, mostrar selo "Duração suspeita" e não somar nas estatísticas.
+- **Distância e velocidade:** `distancia_km`, `vel_media`, `vel_max`.
+- **Combustível gasto:** `combustivel_litros` com a origem do cálculo em `combustivel_fonte` (`consumo` = km ÷ km/l do OBD; `tanque` = queda do nível, só em viagens de 3 km ou mais); também `consumo_km_l`, `tanque_inicio_pct`, `tanque_fim_pct`. Sem dado: "—".
+- **Modo de direção:** `perfil_conducao` (Tranquila / Moderada / Esportiva / Agressiva) e `nota` em anel colorido.
+- **Dados da direção:** `rpm_max`, `rpm_alto`, `frenagens` e `frenagens_100km`, `aceleracoes` e `aceleracoes_100km`, `excessos`, `excesso_max_kmh`, `excesso_s`, `eco_s`, `sem_cinto_s`, `freio_s`, `acelerador_medio_pct`, `acelerador_max_pct`, `carga_media_pct`, `temp_motor_max`, `trocas_marcha`, `setas_esquerda`, `setas_direita`, `tensao_min_ligado`.
+- **Detalhe da viagem:** linha do tempo com `eventos` (`qtd_eventos`), gráficos com `serie` (`[t_s, vel, rpm, acelerador_pct, temp_motor_c, consumo_x10]`, `-1` = sem leitura; ignorar `t_s` negativo) e mapa com `lat_ini/lon_ini` → `lat_fim/lon_fim`.
+- Selo "Só GPS" quando `fonte = 'gps'`; `simulado` e `observacao` como já são tratados.
+
+Os endereços e nomes de lugar são preenchidos no servidor (função `civic-enderecos`, a cada 2 min, Nominatim + OpenStreetMap).
