@@ -102,6 +102,13 @@ private fun DialogoRotina(rotina: Rotina?, rotinas: Rotinas, modelo: Rotina? = n
                         // Mantém o nome que você já digitou (ex.: "Escola da Ana") e acrescenta a posição entre parênteses.
                         val nome = destino.replace(Regex("\\s*\\(?-?\\d+\\.\\d+,\\s*-?\\d+\\.\\d+\\)?"), "").trim()
                         destino = if (nome.isEmpty()) "Local atual ($coord)" else "$nome ($coord)"
+                        // Descobre o nome do lugar (ex.: "Escola Anchieta") pelo OpenStreetMap, se você ainda não digitou um nome.
+                        if (nome.isEmpty()) Thread {
+                            val lugar = br.com.civic.launcher.NomeLugar.buscar(p.latitude, p.longitude)
+                            if (lugar != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                if (destino.startsWith("Local atual (")) destino = "$lugar ($coord)"
+                            }
+                        }.start()
                     }
                 }
                 Text("Dias da semana", color = Cores.TextoSuave, fontSize = 14.sp)

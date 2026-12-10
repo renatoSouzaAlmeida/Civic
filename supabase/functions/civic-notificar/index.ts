@@ -161,13 +161,44 @@ async function vagaJaAvisadaPelaNuvem(token: string, lat: number, lon: number, q
   return Array.isArray(j) && j.some((v) => distancia(Number(v.lat), Number(v.lon), lat, lon) < 200);
 }
 
-async function comEndereco(mensagem: string): Promise<{ texto: string; endereco: string | null }> {
-  if (mensagem.includes("🏠")) return { texto: mensagem, endereco: null };
+
+// Nome do lugar (escola, mercado, posto...) pelas coordenadas, no OpenStreetMap (Overpass): prefere o lugar que contém o ponto
+// (ex.: o terreno da escola) e, senão, o mais perto num raio de 60 m. Sem resposta em 4 s, o aviso sai sem o nome.
+async function nomeDoLugar(lat: number, lon: number): Promise<string | null> {
+  const chaves = "^(amenity|shop|leisure|office|tourism|healthcare|craft)$";
+  const q = `[out:json][timeout:6];is_in(${lat},${lon})->.a;(wr(pivot.a)["name"][~"${chaves}"~"."];nwr(around:60,${lat},${lon})["name"][~"${chaves}"~"."];);out tags center 40;`;
+  const pontuar = (e: any) => {
+    const t = e.tags ?? {};
+    const c = e.center ?? (e.lat != null ? { lat: e.lat, lon: e.lon } : null);
+    const d = c ? distancia(lat, lon, Number(c.lat), Number(c.lon)) : 999;
+    const contem = e.type !== "node" && d > 60; // área maior que o raio: o ponto está dentro dela
+    const ruim = ["parking", "parking_space", "bicycle_parking", "bench", "waste_basket", "toilets"].includes(t.amenity) ? 1000 : 0;
+    return (contem ? 20 : d) + ruim;
+  };
+  for (const host of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+    try {
+      const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "CivicRenatin/1.2 (avisos do carro)" }, signal: AbortSignal.timeout(4000) });
+      if (!r.ok) continue;
+      const els = ((await r.json())?.elements ?? []).filter((e: any) => e.tags?.name);
+      if (!els.length) return null;
+      els.sort((a: any, b: any) => pontuar(a) - pontuar(b));
+      return String(els[0].tags.name).slice(0, 120);
+    } catch (_e) { /* tenta o próximo */ }
+  }
+  return null;
+}
+
+async function comEndereco(mensagem: string): Promise<{ texto: string; endereco: string | null; lugar: string | null }> {
   const m = mensagem.match(/maps\.google\.com\/\?q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (!m) return { texto: mensagem, endereco: null };
-  const endereco = await enderecoDe(m[1], m[2]);
-  if (!endereco) return { texto: mensagem, endereco: null };
-  return { texto: mensagem.replace("🗺️", `🏠 ${endereco}\n🗺️`), endereco };
+  if (!m) return { texto: mensagem, endereco: null, lugar: null };
+  const [lugar, endereco] = await Promise.all([
+    mensagem.includes("📌") ? null : nomeDoLugar(Number(m[1]), Number(m[2])).catch(() => null),
+    mensagem.includes("🏠") ? null : enderecoDe(m[1], m[2]),
+  ]);
+  let texto = mensagem;
+  if (endereco) texto = texto.replace("🗺️", `🏠 ${endereco}\n🗺️`);
+  if (lugar) texto = texto.replace(/🏠|🗺️/u, (x) => `📌 ${lugar}\n${x}`);
+  return { texto, endereco, lugar };
 }
 
 Deno.serve(async (req) => {
@@ -291,7 +322,7 @@ Deno.serve(async (req) => {
     if (tipo === "estacionamento" && String(corpo.origem) === "auto" && await vagaJaAvisadaPelaNuvem(token, lat, lon, Number(corpo.data))) {
       return resposta({ enviado: true, vinculado: !!disp.telegram_chat_id, historico: true, duplicado: true, avisado_pela_nuvem: true });
     }
-    const { texto: msgFinalSemNome, endereco: enderecoNuvem } = await comEndereco(mensagem);
+    const { texto: msgFinalSemNome, endereco: enderecoNuvem, lugar } = await comEndereco(mensagem);
     const msgFinal = await comNome(token, msgFinalSemNome);
     let enviado = false;
     if (disp.telegram_chat_id) {
@@ -311,7 +342,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         dispositivo: token, lat, lon,
         data: Number.isFinite(quando) && quando > 0 ? new Date(quando).toISOString() : new Date().toISOString(),
-        endereco: corpo.endereco ? String(corpo.endereco).slice(0, 300) : enderecoNuvem,
+        endereco: [lugar, corpo.endereco ? String(corpo.endereco) : enderecoNuvem].filter(Boolean).join(" · ").slice(0, 300) || null,
         idade_gps_s: Number.isFinite(idade) && idade >= 0 ? Math.round(idade) : null,
         origem: ["manual", "simulado"].includes(String(corpo.origem)) ? String(corpo.origem) : "auto",
         desconhecido: corpo.desconhecido === true,
