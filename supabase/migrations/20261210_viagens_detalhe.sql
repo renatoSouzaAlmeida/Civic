@@ -64,3 +64,4 @@ select
 from base;
 
 grant select on public.civic_viagens_detalhe to authenticated, service_role;
+-- O agendamento 'civic-enderecos-viagens' foi removido (10/12/2026): o Nominatim recusa os IPs da nuvem (403).

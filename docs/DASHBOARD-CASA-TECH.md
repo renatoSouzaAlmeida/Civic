@@ -172,4 +172,4 @@ Sugestão de tela: no detalhe da viagem, um cartão "Sinais do carro" com setas 
 - **Detalhe da viagem:** linha do tempo com `eventos` (`qtd_eventos`), gráficos com `serie` (`[t_s, vel, rpm, acelerador_pct, temp_motor_c, consumo_x10]`, `-1` = sem leitura; ignorar `t_s` negativo) e mapa com `lat_ini/lon_ini` → `lat_fim/lon_fim`.
 - Selo "Só GPS" quando `fonte = 'gps'`; `simulado` e `observacao` como já são tratados.
 
-Os endereços e nomes de lugar são preenchidos no servidor (função `civic-enderecos`, a cada 2 min, Nominatim + OpenStreetMap).
+Endereço curto e nome do lugar vêm do app (que consulta o OpenStreetMap no celular). O servidor não consegue preencher o que faltar: o Nominatim recusa (403) os IPs da nuvem; a função `civic-enderecos` ficou pronta, mas o agendamento está desligado. Viagens sem endereço mostram as coordenadas em `origem`/`destino`.

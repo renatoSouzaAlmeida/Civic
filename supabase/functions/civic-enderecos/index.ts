@@ -16,6 +16,7 @@ async function consulta(caminho: string): Promise<any[]> {
   const j = await r.json().catch(() => null);
   return Array.isArray(j) ? j : [];
 }
+const depuracao: string[] = [];
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function distancia(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -29,7 +30,7 @@ async function enderecoCurto(lat: number, lon: number): Promise<string | null> {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=pt-BR&lat=${lat}&lon=${lon}`,
       { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return null;
+    if (!r.ok) { depuracao.push(`nominatim ${r.status}`); return null; }
     const j = await r.json();
     const a = j?.address;
     if (!a) return j?.display_name ? String(j.display_name).slice(0, 200) : null;
@@ -39,7 +40,7 @@ async function enderecoCurto(lat: number, lon: number): Promise<string | null> {
     const uf = String(a["ISO3166-2-lvl4"] ?? "").replace(/^BR-/, "") || a.state;
     const cidadeUf = [cidade, uf].filter(Boolean).join(" - ");
     return [rua, bairro, cidadeUf].filter(Boolean).join(", ").slice(0, 200) || (j?.display_name ? String(j.display_name).slice(0, 200) : null);
-  } catch (_e) { return null; }
+  } catch (e) { depuracao.push("nominatim erro " + String(e).slice(0, 80)); return null; }
 }
 
 /** Nome do lugar (escola, mercado, posto...): prefere o lugar que contém o ponto e, senão, o mais perto num raio de 60 m. */
@@ -103,5 +104,5 @@ Deno.serve(async (req) => {
   const segredo = (await consulta("civic_config?chave=eq.cron_secret&select=valor"))[0]?.valor;
   if (!segredo || segredo !== cron) return new Response("proibido", { status: 403 });
   const r = await completar();
-  return new Response(JSON.stringify({ ok: true, ...r }), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, ...r, depuracao }), { headers: { "Content-Type": "application/json" } });
 });
