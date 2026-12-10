@@ -35,6 +35,7 @@ internal fun RotinaDiariaConfig() {
     val rotinas = remember { Rotinas.obter(ctx) }
     var editando by remember { mutableStateOf<Rotina?>(null) }
     var novo by remember { mutableStateOf(false) }
+    var clonando by remember { mutableStateOf<Rotina?>(null) }
     Secao("Rotina diária (sugestões de destino)") {
         Text(
             "Cadastre período e local. No horário, o app sugere ir ao destino com um toque. A sugestão aparece ${Rotinas.ANTECEDENCIA_MIN} min antes do início.",
@@ -51,12 +52,13 @@ internal fun RotinaDiariaConfig() {
                     Text(r.destino, color = Cores.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                     Text(r.periodo + " · " + diasTexto(r.dias), color = Cores.TextoSuave, fontSize = 13.sp)
                 }
+                Icon(Icons.Filled.ContentCopy, "Clonar", tint = Cores.Destaque, modifier = Modifier.size(24.dp).clickable { clonando = r })
                 Icon(Icons.Filled.Edit, "Editar", tint = Cores.TextoSuave, modifier = Modifier.size(22.dp))
             }
         }
         BotaoPilula("Adicionar rotina", Icons.Filled.Add, Modifier.fillMaxWidth()) { novo = true }
     }
-    if (novo || editando != null) DialogoRotina(editando, rotinas) { novo = false; editando = null }
+    if (novo || editando != null || clonando != null) DialogoRotina(editando, rotinas, clonando, aoClonar = { clonando = it }) { novo = false; editando = null; clonando = null }
 }
 
 /** Última posição conhecida (GPS, rede ou passiva), a mais recente entre elas; null sem permissão ou sem posição. */
@@ -73,15 +75,17 @@ private fun diasTexto(dias: Int): String = when {
 }
 
 @Composable
-private fun DialogoRotina(rotina: Rotina?, rotinas: Rotinas, aoFechar: () -> Unit) {
-    var inicio by remember { mutableStateOf(rotina?.let { "%02d%02d".format(it.inicioMin / 60, it.inicioMin % 60) } ?: "") }
-    var fim by remember { mutableStateOf(rotina?.let { "%02d%02d".format(it.fimMin / 60, it.fimMin % 60) } ?: "") }
-    var destino by remember { mutableStateOf(rotina?.destino ?: "") }
-    var dias by remember { mutableIntStateOf(rotina?.dias ?: Rotina.DIAS_UTEIS) }
+private fun DialogoRotina(rotina: Rotina?, rotinas: Rotinas, modelo: Rotina? = null, aoClonar: (Rotina) -> Unit = {}, aoFechar: () -> Unit) {
+    // Clonar: abre uma rotina nova já preenchida com a de origem; é só trocar o horário (a original não muda).
+    val base = rotina ?: modelo
+    var inicio by remember { mutableStateOf(base?.let { "%02d%02d".format(it.inicioMin / 60, it.inicioMin % 60) } ?: "") }
+    var fim by remember { mutableStateOf(base?.let { "%02d%02d".format(it.fimMin / 60, it.fimMin % 60) } ?: "") }
+    var destino by remember { mutableStateOf(base?.destino ?: "") }
+    var dias by remember { mutableIntStateOf(base?.dias ?: Rotina.DIAS_UTEIS) }
     var erro by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text(if (rotina == null) "Nova rotina" else "Editar rotina") },
+        title = { Text(if (modelo != null) "Clonar rotina (ajuste o horário)" else if (rotina == null) "Nova rotina" else "Editar rotina") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -135,6 +139,9 @@ private fun DialogoRotina(rotina: Rotina?, rotinas: Rotinas, aoFechar: () -> Uni
         dismissButton = {
             Row {
                 if (rotina != null) TextButton(onClick = { rotinas.remover(rotina); aoFechar() }) { Text("Apagar", fontSize = 18.sp) }
+                if (rotina != null) TextButton(onClick = {
+                    aoFechar(); aoClonar(rotina)
+                }) { Text("Clonar", fontSize = 18.sp) }
                 TextButton(onClick = aoFechar) { Text("Cancelar", fontSize = 18.sp) }
             }
         },
