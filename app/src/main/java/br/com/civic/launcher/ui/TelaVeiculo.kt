@@ -75,7 +75,7 @@ private fun AbaViagem() {
         // Resumo da condução (Driving Score): da viagem em andamento ou, se não houver, da última encerrada.
         // Análise de condução da viagem escolhida na lista (por padrão, a em andamento ou a última).
         val escolhida = cb.historico.firstOrNull { it.inicio == linha } ?: atual ?: cb.historico.firstOrNull()
-        escolhida?.let { AnaliseViagem(it) }
+        escolhida?.let { AnaliseViagem(it, cb.historico) }
         CartaoPneus()
         Secao(if (atual == null) "Viagem atual" else if (atual.demonstracao) "Viagem atual (demonstração)" else "Viagem atual") {
             if (atual == null) {
@@ -104,7 +104,6 @@ private fun AbaViagem() {
             )
             Text("Km do painel informado (ou do último abastecimento) + %.1f km medidos pelo app desde então.".format(BR, v.distanciaDesdeBase), color = Cores.TextoSuave, fontSize = 13.sp)
         }
-        escolhida?.let { LinhaDoTempoViagem(it) }
         Secao("Últimas viagens (${cb.historico.size})") {
             if (cb.historico.isEmpty()) Text("As viagens encerradas aparecem aqui.", color = Cores.TextoSuave, fontSize = 15.sp)
             val fmt = remember { SimpleDateFormat("dd/MM HH:mm", BR) }
