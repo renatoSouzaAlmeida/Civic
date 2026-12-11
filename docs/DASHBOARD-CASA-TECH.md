@@ -173,3 +173,12 @@ Sugestão de tela: no detalhe da viagem, um cartão "Sinais do carro" com setas 
 - Selo "Só GPS" quando `fonte = 'gps'`; `simulado` e `observacao` como já são tratados.
 
 Endereço curto e nome do lugar vêm do app (que consulta o OpenStreetMap no celular). O servidor não consegue preencher o que faltar: o Nominatim recusa (403) os IPs da nuvem; a função `civic-enderecos` ficou pronta, mas o agendamento está desligado. Viagens sem endereço mostram as coordenadas em `origem`/`destino`.
+
+## Km informado e autonomia (desde 11/12/2026)
+
+O app tem o botão **Km** na Home, um atalho no ícone do app (pressione e segure) e uma janela que pergunta **uma vez por dia**, com o carro parado, quanto marca o odômetro do painel.
+
+- **`civic_km_leituras`** (tabela): `dispositivo`, `km`, `em`, `origem` (`app`). Uma linha por vez que o dono informou o km. A Casa Tech também pode gravar nela (`origem = 'casa_tech'`); o último valor vale.
+- **`civic_autonomia`** (view, uma linha por veículo): `km_informado` e `km_informado_em`; `km_estimado` (o informado + o que as viagens andaram depois); `km_desatualizado` (true = sem informar há mais de 36 h: peça o km); `tanque_pct`, `capacidade_l`, `litros_no_tanque`; `consumo_km_l` (média real das últimas 40 viagens com OBD de 3 km ou mais; se nulo, `consumo_estimado = true` e usa 10 km/l); **`autonomia_km`** = litros no tanque x consumo.
+
+**Pedido para colar no chat da Casa Tech:** na tela do veículo, mostre o card "Autonomia" lendo `civic_autonomia`: autonomia em km (grande), litros no tanque e %, consumo médio, km estimado com a data da última leitura e um aviso "Informe o km" quando `km_desatualizado`. Inclua um campo para lançar o km (insere em `civic_km_leituras`). Use o nível do tanque mais recente do veículo (`civic_estados.nivel_combustivel`) se for mais novo que `tanque_em`.

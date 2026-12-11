@@ -67,6 +67,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atalhos" />
         </activity>
 
         <!-- Aparece no seletor de apps da tela dividida (a entrada HOME é escondida dessa lista pelo sistema quando o app é o launcher padrão). -->

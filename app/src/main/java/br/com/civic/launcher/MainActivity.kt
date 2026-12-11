@@ -66,8 +66,14 @@ open class MainActivity : ComponentActivity() {
             obd.iniciar()
         }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == "br.com.civic.launcher.INFORMAR_KM") KmDiario.pedido = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == "br.com.civic.launcher.INFORMAR_KM") KmDiario.pedido = true
         inicioMs = SystemClock.elapsedRealtime()
         conferirTamanho(resources.configuration)
         br.com.civic.launcher.obd.PerfilVeiculo.iniciar(this)

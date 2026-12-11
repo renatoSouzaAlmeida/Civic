@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="atalho_km_curto">Informar km</string>
+    <string name="atalho_km_longo">Informar o km do veículo</string>
     <string name="divisor_descricao">Abre sempre o Civic Renatin quando a tela do fabricante aparece ao ligar o carro, e divide a tela no modo Direção. Usa só o nome do app que abriu, nunca o conteúdo da tela.</string>
 </resources>

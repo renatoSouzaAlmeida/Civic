@@ -87,6 +87,11 @@ fun BotoesHome(modifier: Modifier = Modifier) {
             Modifier.size(52.dp).clip(CircleShape).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, CircleShape).toqueSuave { verRelatorio = true },
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Email, "Enviar relatório", tint = Cores.Destaque, modifier = Modifier.size(26.dp)) }
+        // Km do veículo: informa o odômetro (também pelo atalho do ícone do app e uma vez por dia).
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, CircleShape).toqueSuave { br.com.civic.launcher.KmDiario.pedido = true },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Speed, "Informar o km do veículo", tint = Cores.Destaque, modifier = Modifier.size(26.dp)) }
         // Análise geral: um clique lê tudo e grava na nuvem.
         Row(
             Modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(Cores.CartaoSolido).border(1.dp, Cores.Borda, RoundedCornerShape(26.dp))

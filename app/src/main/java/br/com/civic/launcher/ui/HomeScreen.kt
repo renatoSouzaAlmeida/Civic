@@ -64,6 +64,16 @@ fun HomeScreen(
     var tela by remember { mutableStateOf(Tela.Inicio) }
     val config = Configuracoes.obter(LocalContext.current)
     BackHandler(tela != Tela.Inicio) { tela = Tela.Inicio }
+    // Km do painel: pergunta uma vez por dia, com o carro parado (nunca andando), e também sob demanda (botão e atalho do ícone).
+    val ctxKm = LocalContext.current
+    LaunchedEffect(Unit) {
+        while (!br.com.civic.launcher.KmDiario.pedido) {
+            kotlinx.coroutines.delay(5_000)
+            val parado = (br.com.civic.launcher.obd.VelocidadeVeiculo.kmh(obd, sensores) ?: 0f) < 1f
+            if (parado && !br.com.civic.launcher.Direcao.aberta && br.com.civic.launcher.KmDiario.devePerguntar(ctxKm)) { br.com.civic.launcher.KmDiario.pedido = true; br.com.civic.launcher.KmDiario.marcarHoje(ctxKm) }
+        }
+    }
+    if (br.com.civic.launcher.KmDiario.pedido) DialogoKm { br.com.civic.launcher.KmDiario.pedido = false }
 
     Column(
         Modifier

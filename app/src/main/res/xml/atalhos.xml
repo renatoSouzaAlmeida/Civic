@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="informar_km"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/atalho_km_curto"
+        android:shortcutLongLabel="@string/atalho_km_longo">
+        <intent
+            android:action="br.com.civic.launcher.INFORMAR_KM"
+            android:targetPackage="br.com.civic.launcher"
+            android:targetClass="br.com.civic.launcher.MainActivity" />
+    </shortcut>
+</shortcuts>

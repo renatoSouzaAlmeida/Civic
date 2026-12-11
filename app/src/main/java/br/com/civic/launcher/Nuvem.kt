@@ -83,6 +83,15 @@ class Nuvem private constructor(ctx: Context) {
 
     // ---------- Sincronização ----------
 
+    /** Grava no banco o km que o dono informou (histórico em civic_km_leituras; a Casa Tech usa para calcular a autonomia). */
+    fun registrarKm(km: Int) {
+        fila.execute {
+            if (!garantirCadastro()) return@execute
+            http("POST", "/rest/v1/civic_km_leituras", JSONObject().put("dispositivo", token).put("km", km).put("em", iso(System.currentTimeMillis())).put("origem", "app").toString(),
+                mapOf("Prefer" to "return=minimal"))
+        }
+    }
+
     /** Envia o que o aparelho tem (abastecimentos, manutenção e a quilometragem do app). Cada registro leva a sua data de edição. */
     fun sincronizar(v: Veiculo) {
         val abast = v.abastecimentos.toList()
