@@ -59,7 +59,7 @@ enum class SituacaoManutencao(val rotulo: String) { SemRegistro("Sem registro"),
  * Dados do veículo guardados no aparelho (abastecimentos, km e manutenção).
  * Tudo em JSON nas preferências: leve, sem banco de dados extra (app pequeno).
  */
-class Veiculo private constructor(ctx: Context) {
+class Veiculo private constructor(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("veiculo", Context.MODE_PRIVATE)
     private val appCtx = ctx.applicationContext
     private val nuvem = Nuvem.obter(ctx)
