@@ -83,13 +83,36 @@ class Nuvem private constructor(ctx: Context) {
 
     // ---------- Sincronização ----------
 
-    /** Grava no banco o km que o dono informou (histórico em civic_km_leituras; a Casa Tech usa para calcular a autonomia). */
-    fun registrarKm(km: Int) {
+    /**
+     * Grava no banco o km que o dono informou (histórico em civic_km_leituras; a Casa Tech usa para calcular a autonomia).
+     * Só confirma depois da resposta do servidor (201/204); se falhar, guarda o km para reenviar sozinho e devolve o motivo.
+     */
+    fun registrarKm(km: Int, aoTerminar: (ok: Boolean, detalhe: String) -> Unit = { _, _ -> }) {
+        val em = System.currentTimeMillis()
+        prefs.edit().putString("km_pendente", "$km|$em").apply() // fica guardado até o servidor confirmar
         fila.execute {
-            if (!garantirCadastro()) return@execute
-            http("POST", "/rest/v1/civic_km_leituras", JSONObject().put("dispositivo", token).put("km", km).put("em", iso(System.currentTimeMillis())).put("origem", "app").toString(),
-                mapOf("Prefer" to "return=minimal"))
+            val r = enviarKm(km, em)
+            principal.post { aoTerminar(r == null, r ?: "") }
         }
+    }
+
+    /** Devolve null se gravou; senão o motivo da falha. */
+    private fun enviarKm(km: Int, em: Long): String? {
+        if (km !in 1..2_000_000) return "km fora do limite (1 a 2.000.000)"
+        if (!garantirCadastro()) return "sem conexão com o servidor"
+        val corpo = JSONObject().put("dispositivo", token).put("km", km).put("em", iso(em)).put("origem", "launcher").toString()
+        // on_conflict + ignore-duplicates: reenviar o mesmo km/horário (resposta perdida) não duplica nem dá erro.
+        val (status, texto) = http("POST", "/rest/v1/civic_km_leituras?on_conflict=dispositivo,em", corpo, mapOf("Prefer" to "return=minimal,resolution=ignore-duplicates"))
+        if (status in 200..299) { prefs.edit().remove("km_pendente").apply(); return null }
+        return if (status == -1) "sem internet" else "servidor recusou (HTTP $status): ${texto.take(160)}"
+    }
+
+    /** Reenvia o km que ficou sem gravar (sem internet ou erro do servidor). */
+    private fun reenviarKmPendente() {
+        val p = prefs.getString("km_pendente", null)?.split("|") ?: return
+        val km = p.getOrNull(0)?.toIntOrNull() ?: return
+        val em = p.getOrNull(1)?.toLongOrNull() ?: return
+        enviarKm(km, em)
     }
 
     /** Envia o que o aparelho tem (abastecimentos, manutenção e a quilometragem do app). Cada registro leva a sua data de edição. */
@@ -99,6 +122,7 @@ class Nuvem private constructor(ctx: Context) {
         val km = v.kmAtual
         fila.execute {
             if (!garantirCadastro()) return@execute
+            runCatching { reenviarKmPendente() }
             val agora = System.currentTimeMillis()
             if (abast.isNotEmpty()) {
                 val arr = JSONArray()

@@ -484,7 +484,7 @@ private fun AbaManutencao() {
         Secao("Quilometragem") {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Campo("Km atual do painel", km, Modifier.weight(1f), mascara = Mascara.Milhar) { km = it }
-                BotaoPilula("Atualizar km", Icons.Filled.Speed, Modifier.weight(1f)) { km.toIntOrNull()?.let { v.salvarKmManual(it) } }
+                BotaoPilula("Atualizar km", Icons.Filled.Speed, Modifier.weight(1f)) { km.toIntOrNull()?.let { v.informarKm(it) } }
             }
             Text(
                 "Km considerado: ${if (v.kmAtual > 0) "%,d".format(BR, v.kmAtual) else "—"}. Também é atualizado a cada abastecimento.",

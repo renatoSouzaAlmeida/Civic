@@ -102,10 +102,10 @@ class Veiculo private constructor(private val ctx: Context) {
     private fun zerarDistancia() { distanciaDesdeBase = 0.0; prefs.edit().putFloat("dist_base", 0f).apply() }
 
     /** Km informado pelo dono (botão, atalho ou modal diário): vira o km do app, vai para o histórico da nuvem e conta como "perguntado hoje". */
-    fun informarKm(km: Int) {
+    fun informarKm(km: Int, aoTerminar: (ok: Boolean, detalhe: String) -> Unit = { _, _ -> }) {
         salvarKmManual(km)
-        nuvem.registrarKm(km)
         KmDiario.marcarHoje(ctx)
+        nuvem.registrarKm(km, aoTerminar)
     }
 
     fun salvarKmManual(km: Int) { kmManual = km; prefs.edit().putInt("km_manual", km).apply(); zerarDistancia(); aposMudanca() }
