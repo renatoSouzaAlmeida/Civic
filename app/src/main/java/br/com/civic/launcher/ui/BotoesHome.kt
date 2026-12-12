@@ -178,7 +178,7 @@ private fun secaoDoDia(ms: Long): String {
 }
 
 /**
- * Central de notificações em painel lateral (entra pela direita): filtros por app em chips, separação Hoje / Ontem /
+ * Central de notificações em pop-up (modal no centro, como o sininho do topo): filtros por app em chips, separação Hoje / Ontem /
  * Anteriores, cartões com o ícone do app, hora relativa e X para dispensar cada uma, e "Limpar todas" no topo.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -208,11 +208,11 @@ private fun ModalNotificacoes(aoFechar: () -> Unit) {
     Dialog(onDismissRequest = fechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().toqueSuave(fechar)) {
             androidx.compose.animation.AnimatedVisibility(
-                visivel, Modifier.align(Alignment.CenterEnd),
-                enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
+                visivel, Modifier.align(Alignment.Center),
+                enter = androidx.compose.animation.scaleIn(initialScale = 0.9f) + androidx.compose.animation.fadeIn(),
             ) {
                 Column(
-                    Modifier.fillMaxHeight().fillMaxWidth(if (LocalConfiguration.current.screenWidthDp < 900) 0.94f else 0.46f).widthIn(min = 380.dp, max = 600.dp).padding(10.dp)
+                    Modifier.fillMaxHeight(0.88f).fillMaxWidth(if (LocalConfiguration.current.screenWidthDp < 900) 0.94f else 0.6f).widthIn(min = 380.dp, max = 680.dp).padding(10.dp)
                         .clip(RoundedCornerShape(28.dp)).background(Cores.Fundo).border(1.dp, Cores.Borda, RoundedCornerShape(28.dp))
                         .toqueSuave { } // toque dentro do painel não fecha
                         .padding(horizontal = 20.dp, vertical = 18.dp),
