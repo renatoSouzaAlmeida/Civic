@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -211,7 +212,7 @@ private fun ModalNotificacoes(aoFechar: () -> Unit) {
                 enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
             ) {
                 Column(
-                    Modifier.fillMaxHeight().widthIn(max = 600.dp).fillMaxWidth(0.46f).padding(10.dp)
+                    Modifier.fillMaxHeight().fillMaxWidth(if (LocalConfiguration.current.screenWidthDp < 900) 0.94f else 0.46f).widthIn(min = 380.dp, max = 600.dp).padding(10.dp)
                         .clip(RoundedCornerShape(28.dp)).background(Cores.Fundo).border(1.dp, Cores.Borda, RoundedCornerShape(28.dp))
                         .toqueSuave { } // toque dentro do painel não fecha
                         .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -220,7 +221,7 @@ private fun ModalNotificacoes(aoFechar: () -> Unit) {
                     // Cabeçalho
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Notificações", color = Cores.Texto, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("Notificações", color = Cores.Texto, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             Text(if (todas.isEmpty()) "Tudo em dia" else "${todas.size} nova(s)", color = Cores.TextoSuave, fontSize = 14.sp)
                         }
                         if (todas.isNotEmpty()) Row(
@@ -229,7 +230,7 @@ private fun ModalNotificacoes(aoFechar: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(Icons.Filled.DeleteSweep, null, tint = Cores.Destaque, modifier = Modifier.size(18.dp))
-                            Text("Limpar todas", color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Limpar todas", color = Cores.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(40.dp).clip(CircleShape).background(Cores.Chip).toqueSuave(fechar), contentAlignment = Alignment.Center) {
