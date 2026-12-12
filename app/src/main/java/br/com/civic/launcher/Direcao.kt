@@ -40,48 +40,37 @@ object Direcao {
 
     private fun log(ctx: Context, texto: String) = runCatching { Abertura.registrar(ctx, "divisão: $texto") }
 
-    /** Abre o cockpit e coloca o mapa ao lado. [intentMapa] opcional leva direto a um destino (Casa, Trabalho, rotina). */
+    /**
+     * Abre o cockpit e coloca o mapa ao lado. [intentMapa] opcional leva direto a um destino (Casa, Trabalho, rotina).
+     * Nesta multimídia a tela inicial não entra em tela dividida: então o mapa abre na frente, o sistema divide a partir dele e o app toca,
+     * sozinho, no item "Civic Renatin (tela dividida)" da lista que a multimídia mostra do outro lado (o mesmo toque que o dono daria).
+     */
     fun iniciar(ctx: Context, intentMapa: Intent? = null) {
         if (br.com.civic.launcher.ui.janelaDividida(ctx)) { log(ctx, "já dividida; mapa ao lado"); aberta = true; lancarMapa(ctx, intentMapa); return }
-        val servico = DivisorTelaService.ativo()
-        val alternou = servico && DivisorTelaService.alternarDivisao()
-        log(ctx, "serviço=$servico, pedido ao sistema=$alternou, janelas=${resumoJanelas()}")
-        if (!alternou) { aberta = false; semDivisaoAviso(ctx, intentMapa); return }
-        // O cockpit só aparece depois de a tela realmente dividir; se a multimídia não dividir, nada fica quebrado.
-        divididoPorNos = true
-        verificarDivisao(ctx, intentMapa, tentativa = 1)
-    }
-
-    private fun verificarDivisao(ctx: Context, intentMapa: Intent?, tentativa: Int) {
-        principal.postDelayed({
-            when {
-                br.com.civic.launcher.ui.janelaDividida(ctx) -> { log(ctx, "dividiu (tentativa $tentativa)"); aberta = true; lancarMapa(ctx, intentMapa) }
-                tentativa < 4 -> verificarDivisao(ctx, intentMapa, tentativa + 1)
-                else -> { divididoPorNos = false; aberta = false; log(ctx, "o launcher não dividiu (a tela inicial não aceita dividir); tentando com o mapa na frente. janelas=${resumoJanelas()}"); mapaPrimeiro(ctx, intentMapa) }
-            }
-        }, 800)
-    }
-
-    /**
-     * Plano B: a tela inicial do sistema não entra em tela dividida nesta multimídia. Então o mapa abre na frente, o sistema divide a partir dele
-     * (como o botão da multimídia faz) e o cockpit abre ao lado numa janela comum (MainActivityDividida, que não é a tela inicial).
-     */
-    private fun mapaPrimeiro(ctx: Context, intentMapa: Intent?) {
+        if (!DivisorTelaService.ativo()) { log(ctx, "serviço de acessibilidade desligado"); aberta = false; semDivisaoAviso(ctx, intentMapa); return }
         lancarMapa(ctx, intentMapa, lado = false)
         principal.postDelayed({
-            val alternou = DivisorTelaService.ativo() && DivisorTelaService.alternarDivisao()
+            val alternou = DivisorTelaService.alternarDivisao()
             log(ctx, "mapa na frente: pedido ao sistema=$alternou, janelas=${resumoJanelas()}")
             if (!alternou) { semDivisaoAviso(ctx, intentMapa, abrirMapa = false); return@postDelayed }
-            principal.postDelayed({
-                divididoPorNos = true; aberta = true
-                val ok = runCatching {
-                    ctx.startActivity(Intent(ctx, MainActivityDividida::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
-                }.isSuccess
-                log(ctx, "cockpit ao lado: aberto=$ok")
-                principal.postDelayed({ log(ctx, "resultado final: janelas=${resumoJanelas()}") }, 1500)
-            }, 1500)
+            divididoPorNos = true
+            escolherLado(ctx, 1)
         }, 1800)
+    }
+
+    /** Espera a lista da multimídia aparecer e toca no cockpit; se não achar o item, abre o cockpit ao lado pelo sistema. */
+    private fun escolherLado(ctx: Context, tentativa: Int) {
+        principal.postDelayed({
+            if (DivisorTelaService.tocarTexto("tela dividida")) {
+                log(ctx, "toquei em \"Civic Renatin (tela dividida)\" (tentativa $tentativa)"); aberta = true
+                principal.postDelayed({ log(ctx, "resultado final: janelas=${resumoJanelas()}") }, 2000)
+            } else if (tentativa < 8) escolherLado(ctx, tentativa + 1)
+            else {
+                log(ctx, "não achei o item na lista; abrindo o cockpit ao lado. janelas=${resumoJanelas()}")
+                aberta = true
+                runCatching { ctx.startActivity(Intent(ctx, MainActivityDividida::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)) }
+            }
+        }, 600)
     }
 
     /**

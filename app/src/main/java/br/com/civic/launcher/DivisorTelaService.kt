@@ -38,6 +38,19 @@ class DivisorTelaService : AccessibilityService() {
                 }
             }.getOrNull()
         }
+        /** Toca no item da tela (de qualquer janela, inclusive a lista da própria multimídia) que contém [trecho]. Faz o mesmo que o dono faria com o dedo. */
+        fun tocarTexto(trecho: String): Boolean = instancia?.let { s ->
+            runCatching {
+                s.windows.any { w ->
+                    val raiz = w.root ?: return@any false
+                    raiz.findAccessibilityNodeInfosByText(trecho).any { n ->
+                        var alvo: android.view.accessibility.AccessibilityNodeInfo? = n
+                        while (alvo != null && !alvo.isClickable) alvo = alvo.parent
+                        alvo?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
+                    }
+                }
+            }.getOrDefault(false)
+        } ?: false
         fun alternarDivisao(): Boolean = instancia?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
     }
 }
