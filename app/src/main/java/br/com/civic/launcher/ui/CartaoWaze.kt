@@ -31,6 +31,9 @@ import br.com.civic.launcher.Sensores
 import br.com.civic.launcher.Configuracoes
 import br.com.civic.launcher.abrirNavegacaoComPainel
 import br.com.civic.launcher.navegarFavorito
+import br.com.civic.launcher.navegarLugar
+import br.com.civic.launcher.Destino
+import br.com.civic.launcher.Lugar
 import br.com.civic.launcher.obd.ObdMonitor
 
 /**
@@ -81,6 +84,9 @@ fun CartaoWaze(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
 
 @Composable
 private fun PilulaFavoritos(aoEscolher: (String) -> Unit) {
+    val ctx = LocalContext.current
+    remember { Destino.carregar(ctx); 0 }
+    var gerenciar by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val forma = RoundedCornerShape(50)
     Row(
         Modifier.clip(forma).background(Cores.CartaoSolido).border(1.dp, Cores.ChipBorda, forma).padding(horizontal = 6.dp),
@@ -89,7 +95,45 @@ private fun PilulaFavoritos(aoEscolher: (String) -> Unit) {
         Favorito("Casa", Icons.Filled.Home) { aoEscolher("Home") }
         Box(Modifier.width(1.dp).height(24.dp).background(Cores.ChipBorda))
         Favorito("Trabalho", Icons.Filled.Work) { aoEscolher("Work") }
+        Destino.lugares.take(3).forEach { l ->
+            Box(Modifier.width(1.dp).height(24.dp).background(Cores.ChipBorda))
+            Favorito(l.nome, Icons.Filled.Place) { ctx.navegarLugar(l) }
+        }
+        Box(Modifier.width(1.dp).height(24.dp).background(Cores.ChipBorda))
+        Box(Modifier.clip(RoundedCornerShape(50)).clickable { gerenciar = true }.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Icon(Icons.Filled.Add, "Lugares conhecidos", tint = Cores.Destaque, modifier = Modifier.size(22.dp))
+        }
     }
+    if (gerenciar) DialogoLugares { gerenciar = false }
+}
+
+/** Cadastro dos lugares conhecidos: cada um vira um atalho que abre o mapa e registra o destino da viagem. */
+@Composable
+private fun DialogoLugares(aoFechar: () -> Unit) {
+    val ctx = LocalContext.current
+    var nome by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var endereco by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Lugares conhecidos", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Casa e Trabalho já estão nos atalhos. Cadastre outros (academia, escola, aeroporto…): ao tocar, abre o mapa e a viagem registra o destino.", fontSize = 14.sp)
+                Destino.lugares.forEach { l ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(l.nome, fontWeight = FontWeight.Bold); Text(l.endereco, fontSize = 12.sp, color = Cores.TextoSuave, maxLines = 1) }
+                        androidx.compose.material3.TextButton(onClick = { Destino.remover(ctx, l) }) { Text("Remover") }
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(nome, { nome = it }, label = { Text("Nome (ex.: Academia)") }, singleLine = true)
+                androidx.compose.material3.OutlinedTextField(endereco, { endereco = it }, label = { Text("Endereço ou lugar no mapa") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { Destino.adicionar(ctx, nome, endereco); nome = ""; endereco = "" }, enabled = nome.isNotBlank() && endereco.isNotBlank()) { Text("Adicionar", fontSize = 18.sp) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = aoFechar) { Text("Fechar", fontSize = 18.sp) } },
+    )
 }
 
 @Composable

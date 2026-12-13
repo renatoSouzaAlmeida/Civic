@@ -53,6 +53,8 @@ data class Viagem(
     val sinais: String = "",
     /** Tempo parado em P/N entre os trechos de uma viagem retomada: não conta na duração. */
     val pausaMs: Long = 0,
+    /** Destino escolhido nos atalhos do launcher (o Waze não informa). */
+    val destino: String = "",
 ) {
     fun comEvento(em: Long, tipo: String, texto: String): Viagem =
         copy(eventos = (if (eventos.size >= 80) eventos.filterIndexed { i, _ -> i != 1 } else eventos) + EventoViagem(em, tipo, texto))
@@ -331,12 +333,12 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         prefs.edit().remove("atual").apply()
         if (v0.distanciaKm < 0.1 && !simulacao) return // manobra na garagem não vira viagem
         val p = runCatching { LocalEstacionamento.obter(ctx).posicaoRecente() }.getOrNull()
-        val v = v0.copy(latFim = p?.latitude ?: v0.latFim, lonFim = p?.longitude ?: v0.lonFim).comEvento(v0.fim, "estacionou", "Estacionou / viagem encerrada")
+        val v = v0.copy(latFim = p?.latitude ?: v0.latFim, lonFim = p?.longitude ?: v0.lonFim, destino = Destino.paraViagem(ctx, v0.inicio, v0.fim) ?: v0.destino).comEvento(v0.fim, "estacionou", "Estacionou / viagem encerrada")
         historico.add(0, v)
         while (historico.size > 30) historico.removeAt(historico.lastIndex)
         gravarHistorico()
         if (!v.demonstracao) {
-            val msg = "🏁 Viagem: ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: "")
+            val msg = "🏁 Viagem" + (if (v.destino.isNotEmpty()) " para ${v.destino}" else "") + ": ${resumo(v)}" + (v.resumoConducao()?.let { " · $it" } ?: "")
             if (adiarAviso) { enviarAvisoViagemAgora(); avisoViagemPendente = msg; principal.postDelayed(enviarAvisoPendente, 90_000) }
             else { enviarAvisoViagemAgora(); Nuvem.obter(ctx).avisar("viagem", msg) }
         }
@@ -396,6 +398,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         runCatching { JSONObject(v.sinais) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("sinais", it) }
         if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto).also { j -> val i = TiposEvento.linhaDoTempo(e.tipo)
             j.put("id", TiposEvento.idEstavel(v.inicio, e.em, e.tipo)).put("tipo_padrao", i.padrao).put("fonte", if (e.tipo in setOf("frenagem", "aceleracao", "rpm", "alerta") && !v.comObd) "gps" else i.fonte).put("confianca", i.confianca) }) } })
+        if (v.destino.isNotEmpty()) o.put("destino_informado", v.destino).put("destino_informado_origem", "atalho")
         v.latIni?.let { o.put("lat_ini", it) }; v.lonIni?.let { o.put("lon_ini", it) }
         v.latFim?.let { o.put("lat_fim", it) }; v.lonFim?.let { o.put("lon_fim", it) }
         eIni?.let { o.put("endereco_ini", it) }; eFim?.let { o.put("endereco_fim", it) }
@@ -484,7 +487,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         .put("exm", v.excessoMaxKmh).put("exs", v.excessoMs)
         .put("fren", v.frenagens).put("acel", v.aceleracoes).put("exc", v.excessos).put("rpma", v.rpmAlto)
         .put("ck", v.consKm).put("cl", v.consLitros).put("obd", v.comObd)
-        .put("ml", v.marchaLentaMs).put("sn", v.sinais).put("ps", v.pausaMs)
+        .put("ml", v.marchaLentaMs).put("sn", v.sinais).put("ps", v.pausaMs).put("dst", v.destino)
         .put("sr", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
         .put("ev", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("t", e.em).put("k", e.tipo).put("x", e.texto)) } })
         .apply { v.latIni?.let { put("lai", it) }; v.lonIni?.let { put("loi", it) }; v.latFim?.let { put("laf", it) }; v.lonFim?.let { put("lof", it) } }
@@ -499,6 +502,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         o.optLong("ml", 0L),
         o.optString("sn", ""),
         o.optLong("ps", 0L),
+        o.optString("dst", ""),
     )
 
     companion object {

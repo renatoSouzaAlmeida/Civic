@@ -63,6 +63,7 @@ fun Context.navegarPara(destino: String) {
 }
 
 fun Context.navegarFavorito(destino: String) {
+    Destino.escolher(this, if (destino == "Home") "Casa" else "Trabalho")
     if (!emTelaDividida() && !iniciarPainel()) return
     val config = Configuracoes.obter(this)
     val mapa = config.mapa
@@ -81,6 +82,17 @@ fun Context.navegarFavorito(destino: String) {
         abrirNavegacao()
         return
     }
+    if (emTelaDividida()) Direcao.iniciar(this, intent.setPackage(mapa.pacote))
+    else runCatching { startActivity(intent.setPackage(mapa.pacote)) }.onFailure { abrirNavegacao() }
+}
+
+/** Navega até um lugar cadastrado nos atalhos e registra o destino da viagem. */
+fun Context.navegarLugar(lugar: Lugar) {
+    if (!emTelaDividida() && !iniciarPainel()) return
+    Destino.escolher(this, lugar.nome)
+    val mapa = Configuracoes.obter(this).mapa
+    val intent = if (mapa == MapaPreferido.Waze) Intent(Intent.ACTION_VIEW, Uri.parse("waze://?q=${Uri.encode(lugar.endereco)}&navigate=yes"))
+    else Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(lugar.endereco)}"))
     if (emTelaDividida()) Direcao.iniciar(this, intent.setPackage(mapa.pacote))
     else runCatching { startActivity(intent.setPackage(mapa.pacote)) }.onFailure { abrirNavegacao() }
 }
