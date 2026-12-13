@@ -73,6 +73,21 @@ fun HomeScreen(
             if (parado && !br.com.civic.launcher.Direcao.aberta && br.com.civic.launcher.KmDiario.devePerguntar(ctxKm)) { br.com.civic.launcher.KmDiario.pedido = true; br.com.civic.launcher.KmDiario.marcarHoje(ctxKm) }
         }
     }
+    // Destino: ao começar a andar sem destino escolhido, pergunta uma vez por viagem (um toque nos atalhos).
+    LaunchedEffect(Unit) {
+        br.com.civic.launcher.Destino.carregar(ctxKm)
+        val cb = br.com.civic.launcher.ComputadorBordo.obter(ctxKm)
+        while (true) {
+            kotlinx.coroutines.delay(3_000)
+            val v = cb.atual ?: continue
+            val andando = (br.com.civic.launcher.obd.VelocidadeVeiculo.kmh(obd, sensores) ?: 0f) > 8f
+            if (andando && !br.com.civic.launcher.Direcao.aberta && br.com.civic.launcher.Destino.devePerguntar(ctxKm, v.inicio)) {
+                br.com.civic.launcher.Destino.marcarPerguntada(ctxKm, v.inicio); br.com.civic.launcher.Destino.pergunta = true
+                kotlinx.coroutines.delay(20_000); br.com.civic.launcher.Destino.pergunta = false
+            }
+        }
+    }
+    if (br.com.civic.launcher.Destino.pergunta) DialogoDestino { br.com.civic.launcher.Destino.pergunta = false }
     if (br.com.civic.launcher.KmDiario.pedido) DialogoKm { br.com.civic.launcher.KmDiario.pedido = false }
 
     Column(
