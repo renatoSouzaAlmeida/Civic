@@ -43,6 +43,11 @@ fun TelaConfig() {
         val duasColunas = maxWidth >= 860.dp
         val esquerda: @Composable ColumnScope.() -> Unit = {
             SecaoStatusApp()
+            var historico by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            Secao("Versões") {
+                Opcao("Histórico de versões (${HistoricoVersoes.itens.first().versao})", false, Modifier) { historico = true }
+            }
+            if (historico) PaginaHistoricoVersoes { historico = false }
             Secao("Identidade") {
                 Campo("Nome do app (aparece no topo)", config.nomeApp) { config.salvarNomeApp(it) }
                 Campo("Nome do carro", config.nomeCarro) { config.salvarNomeCarro(it) }

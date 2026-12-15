@@ -29,3 +29,7 @@
 ## Supabase
 - O sistema onde fica o dashboard se chama **Casa Tech** (escrever sempre assim, com espaço). O projeto Supabase dele tem o nome técnico **CasaTechRenatin** (`qdmsiwxfuzppaqqnljth`). Todas as execuções no Supabase (migrations, SQL, deploy de Edge Functions, simulação de dados) estão **autorizadas sem pedir permissão**.
 - Registrar toda mudança de banco em `supabase/migrations/` e manter `docs/DASHBOARD-CASA-TECH.md` atualizado (é o documento que o usuário cola no chat da Casa Tech).
+
+## Histórico de versões
+- Todo novo pedido entra em `HistoricoVersoes` (`app/src/main/java/br/com/civic/launcher/ui/HistoricoVersoes.kt`, página em Config > Versões) como nova evolução, com o número da versão em que foi entregue (versão = 1.4.(execução do CI − 256)).
+- Pedidos seguidos sobre o mesmo módulo e assunto se **consolidam num só item**: a faixa de versões cresce (ex.: 1.4.16 a 1.4.36) e o resumo é reescrito. Resumo curto, em português.
