@@ -83,11 +83,11 @@ fun HomeScreen(
             val andando = (br.com.civic.launcher.obd.VelocidadeVeiculo.kmh(obd, sensores) ?: 0f) > 8f
             if (andando && !br.com.civic.launcher.Direcao.aberta && br.com.civic.launcher.Destino.devePerguntar(ctxKm, v.inicio)) {
                 br.com.civic.launcher.Destino.marcarPerguntada(ctxKm, v.inicio); br.com.civic.launcher.Destino.pergunta = true
-                kotlinx.coroutines.delay(20_000); br.com.civic.launcher.Destino.pergunta = false
+                kotlinx.coroutines.delay(20_000); if (!br.com.civic.launcher.Destino.digitando) br.com.civic.launcher.Destino.pergunta = false
             }
         }
     }
-    if (br.com.civic.launcher.Destino.pergunta) DialogoDestino { br.com.civic.launcher.Destino.pergunta = false }
+    if (br.com.civic.launcher.Destino.pergunta) DialogoDestino { br.com.civic.launcher.Destino.pergunta = false; br.com.civic.launcher.Destino.digitando = false }
     if (br.com.civic.launcher.KmDiario.pedido) DialogoKm { br.com.civic.launcher.KmDiario.pedido = false }
 
     Column(

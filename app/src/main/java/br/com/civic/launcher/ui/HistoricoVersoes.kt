@@ -27,10 +27,10 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.39 a 1.4.42 e 1.4.46", "13 e 15/12", "Destino da viagem", "Atalhos de lugares conhecidos (Casa, Trabalho e os seus), pergunta “Para onde você vai?” ao sair, busca por nome ou endereço (“Informar destino”) e reconhecimento do lugar ao chegar. O destino vai para o aviso do Telegram e para o banco (Casa Tech)."),
         Evolucao("1.4.45", "15/12", "Atualização do app", "O aviso na barra do topo ficou simples: “verificando…” em laranja, sem mostrar o erro técnico quando não há internet."),
         Evolucao("1.4.44", "15/12", "Histórico de versões", "Nova página em Config com a lista das evoluções do app, por versão e módulo."),
         Evolucao("1.4.43", "15/12", "Tema", "O tema automático segue só o horário (claro de dia, escuro à noite); o farol aceso não conta mais."),
-        Evolucao("1.4.39 a 1.4.42", "13/12", "Destino da viagem", "Atalhos de lugares conhecidos (Casa, Trabalho e os seus), pergunta “Para onde você vai?” ao sair e reconhecimento do lugar ao chegar. O destino vai para o aviso do Telegram e para o banco (Casa Tech)."),
         Evolucao("1.4.37 e 1.4.38", "12/12", "Central de notificações", "Passou a abrir como pop-up no centro da tela, sem quebrar o título em janela estreita."),
         Evolucao("1.4.16 a 1.4.36", "09 a 12/12", "Tela dividida", "Detecção da divisão pelo tamanho da janela, cockpit só depois de dividir, entrada própria no seletor da multimídia, recuo da Home pela faixa coberta (acessibilidade), botões da Home em faixa própria, registro de diagnóstico no banco e divisão automática a partir do mapa, tocando no item da lista da multimídia."),
         Evolucao("1.4.17 e 1.4.29", "09 e 10/12", "Painel de direção", "Ícone de ajustes com todas as opções do modo; novo estilo Dividido (Spotify de um lado; velocidade, setas, dados do motor e atalhos do carro do outro)."),

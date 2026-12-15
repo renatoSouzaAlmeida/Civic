@@ -57,6 +57,8 @@ data class Viagem(
     val destino: String = "",
     /** Como o destino foi obtido: atalho, perguntado ou reconhecido (chegou num lugar conhecido). */
     val destinoOrigem: String = "",
+    /** Posição do destino quando veio da busca por nome ou endereço. */
+    val destinoLat: Double? = null, val destinoLon: Double? = null,
 ) {
     fun comEvento(em: Long, tipo: String, texto: String): Viagem =
         copy(eventos = (if (eventos.size >= 80) eventos.filterIndexed { i, _ -> i != 1 } else eventos) + EventoViagem(em, tipo, texto))
@@ -337,9 +339,9 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         val p = runCatching { LocalEstacionamento.obter(ctx).posicaoRecente() }.getOrNull()
         val fLat = p?.latitude ?: v0.latFim; val fLon = p?.longitude ?: v0.lonFim
         var dest = Destino.paraViagem(ctx, v0.inicio, v0.fim)
-        if (dest != null && fLat != null && fLon != null) Destino.aprender(ctx, dest.first, fLat, fLon)
-        else if (dest == null && fLat != null && fLon != null) dest = Destino.reconhecer(ctx, fLat, fLon)?.let { it to "reconhecido" }
-        val v = v0.copy(latFim = fLat, lonFim = fLon, destino = dest?.first ?: v0.destino, destinoOrigem = dest?.second ?: v0.destinoOrigem).comEvento(v0.fim, "estacionou", "Estacionou / viagem encerrada")
+        if (dest != null && fLat != null && fLon != null) { if (dest.origem != "buscado") Destino.aprender(ctx, dest.nome, fLat, fLon) }
+        else if (dest == null && fLat != null && fLon != null) dest = Destino.reconhecer(ctx, fLat, fLon)?.let { Escolha(it, "reconhecido") }
+        val v = v0.copy(latFim = fLat, lonFim = fLon, destino = dest?.nome ?: v0.destino, destinoOrigem = dest?.origem ?: v0.destinoOrigem, destinoLat = dest?.lat ?: v0.destinoLat, destinoLon = dest?.lon ?: v0.destinoLon).comEvento(v0.fim, "estacionou", "Estacionou / viagem encerrada")
         historico.add(0, v)
         while (historico.size > 30) historico.removeAt(historico.lastIndex)
         gravarHistorico()
@@ -404,7 +406,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         runCatching { JSONObject(v.sinais) }.getOrNull()?.takeIf { it.length() > 0 }?.let { o.put("sinais", it) }
         if (v.eventos.isNotEmpty()) o.put("eventos", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("em", iso(e.em)).put("tipo", e.tipo).put("texto", e.texto).also { j -> val i = TiposEvento.linhaDoTempo(e.tipo)
             j.put("id", TiposEvento.idEstavel(v.inicio, e.em, e.tipo)).put("tipo_padrao", i.padrao).put("fonte", if (e.tipo in setOf("frenagem", "aceleracao", "rpm", "alerta") && !v.comObd) "gps" else i.fonte).put("confianca", i.confianca) }) } })
-        if (v.destino.isNotEmpty()) o.put("destino_informado", v.destino).put("destino_informado_origem", v.destinoOrigem.ifEmpty { "atalho" })
+        if (v.destino.isNotEmpty()) o.put("destino_informado", v.destino).put("destino_informado_origem", v.destinoOrigem.ifEmpty { "atalho" }).also { j -> v.destinoLat?.let { j.put("destino_informado_lat", it) }; v.destinoLon?.let { j.put("destino_informado_lon", it) } }
         v.latIni?.let { o.put("lat_ini", it) }; v.lonIni?.let { o.put("lon_ini", it) }
         v.latFim?.let { o.put("lat_fim", it) }; v.lonFim?.let { o.put("lon_fim", it) }
         eIni?.let { o.put("endereco_ini", it) }; eFim?.let { o.put("endereco_fim", it) }
@@ -493,7 +495,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         .put("exm", v.excessoMaxKmh).put("exs", v.excessoMs)
         .put("fren", v.frenagens).put("acel", v.aceleracoes).put("exc", v.excessos).put("rpma", v.rpmAlto)
         .put("ck", v.consKm).put("cl", v.consLitros).put("obd", v.comObd)
-        .put("ml", v.marchaLentaMs).put("sn", v.sinais).put("ps", v.pausaMs).put("dst", v.destino).put("dso", v.destinoOrigem)
+        .put("ml", v.marchaLentaMs).put("sn", v.sinais).put("ps", v.pausaMs).put("dst", v.destino).put("dso", v.destinoOrigem).apply { v.destinoLat?.let { put("dla", it) }; v.destinoLon?.let { put("dlo", it) } }
         .put("sr", JSONArray().also { a -> v.serie.forEach { p -> a.put(JSONArray().put(p.t).put(p.vel).put(p.rpm).put(p.acel).put(p.temp).put(p.cons)) } })
         .put("ev", JSONArray().also { a -> v.eventos.forEach { e -> a.put(JSONObject().put("t", e.em).put("k", e.tipo).put("x", e.texto)) } })
         .apply { v.latIni?.let { put("lai", it) }; v.lonIni?.let { put("loi", it) }; v.latFim?.let { put("laf", it) }; v.lonFim?.let { put("lof", it) } }
@@ -510,6 +512,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         o.optLong("ps", 0L),
         o.optString("dst", ""),
         o.optString("dso", ""),
+        if (o.has("dla")) o.getDouble("dla") else null, if (o.has("dlo")) o.getDouble("dlo") else null,
     )
 
     companion object {
