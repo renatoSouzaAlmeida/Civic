@@ -27,6 +27,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.45", "15/12", "Atualização do app", "O aviso na barra do topo ficou simples: “verificando…” em laranja, sem mostrar o erro técnico quando não há internet."),
         Evolucao("1.4.44", "15/12", "Histórico de versões", "Nova página em Config com a lista das evoluções do app, por versão e módulo."),
         Evolucao("1.4.43", "15/12", "Tema", "O tema automático segue só o horário (claro de dia, escuro à noite); o farol aceso não conta mais."),
         Evolucao("1.4.39 a 1.4.42", "13/12", "Destino da viagem", "Atalhos de lugares conhecidos (Casa, Trabalho e os seus), pergunta “Para onde você vai?” ao sair e reconhecimento do lugar ao chegar. O destino vai para o aviso do Telegram e para o banco (Casa Tech)."),
