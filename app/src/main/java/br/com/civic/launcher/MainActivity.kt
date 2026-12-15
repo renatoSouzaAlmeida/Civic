@@ -97,11 +97,9 @@ open class MainActivity : ComponentActivity() {
                     value = horaAtual()
                 }
             }
-            // No automático, a lanterna acesa (sinal do carro) também ativa o tema escuro, além do horário.
-            val lanterna = obd.estado == EstadoObd.Conectado && obd.dados.farolete == true
             // Mede a abertura (vai para a nuvem junto com o registro de aberturas): tempo da criação da tela até a Home desenhada.
             if (savedInstanceState == null) LaunchedEffect(Unit) { Abertura.registrar(this@MainActivity, "Home pronta em ${SystemClock.elapsedRealtime() - inicioMs} ms") }
-            CivicTheme(modoTema.escuro(hora) || (modoTema == ModoTema.Automatico && lanterna)) {
+            CivicTheme(modoTema.escuro(hora)) { // automático: só pelo horário (claro 6h–18h, escuro à noite); o farol não conta
                 // Tela dividida em multimídia que não redimensiona a janela: o outro app cobre uma faixa da Home; o recuo evita desenhar embaixo dele.
                 val d = androidx.compose.ui.platform.LocalDensity.current.density
                 androidx.compose.foundation.layout.Box(
