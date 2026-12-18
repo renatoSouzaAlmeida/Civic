@@ -27,6 +27,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.47", "18/12", "Segurança", "Corrigido o aviso falso de fadiga (“dirigindo há 23760 h”): a contagem usa um relógio que não é afetado pelo ajuste de data da multimídia. Viagens com relógio errado não são mais gravadas."),
         Evolucao("1.4.39 a 1.4.42 e 1.4.46", "13 e 15/12", "Destino da viagem", "Atalhos de lugares conhecidos (Casa, Trabalho e os seus), pergunta “Para onde você vai?” ao sair, busca por nome ou endereço (“Informar destino”) e reconhecimento do lugar ao chegar. O destino vai para o aviso do Telegram e para o banco (Casa Tech)."),
         Evolucao("1.4.45", "15/12", "Atualização do app", "O aviso na barra do topo ficou simples: “verificando…” em laranja, sem mostrar o erro técnico quando não há internet."),
         Evolucao("1.4.44", "15/12", "Histórico de versões", "Nova página em Config com a lista das evoluções do app, por versão e módulo."),

@@ -249,7 +249,8 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         var v = atual
         if (v != null && v.demonstracao != demonstracao) { finalizar(); v = null }
         // Sem nenhuma amostra há mais de 10 min: a viagem anterior acabou; a nova leitura começa outra (não emenda os dois trechos).
-        if (v != null && agora - v.fim > 10 * 60_000) { finalizar(); v = null }
+        // (ou o relógio da multimídia voltou no tempo: a viagem anterior acaba na última hora válida)
+        if (v != null && (agora - v.fim > 10 * 60_000 || agora < v.fim - 60_000)) { finalizar(); v = null }
         if (v == null) {
             if (!andando && !ligado) { AlertasMotor.obter(ctx).definirExterna(TipoAlerta.Velocidade, null); return }
             val ant = encerradaPorCambio
@@ -336,6 +337,7 @@ class ComputadorBordo private constructor(private val ctx: Context) {
         acum = null; ultimoSinal = 0L
         prefs.edit().remove("atual").apply()
         if (v0.distanciaKm < 0.1 && !simulacao) return // manobra na garagem não vira viagem
+        if (v0.inicio < 1_767_225_600_000L && !simulacao) return // relógio da multimídia errado (antes de 2026): a viagem não tem data confiável
         val p = runCatching { LocalEstacionamento.obter(ctx).posicaoRecente() }.getOrNull()
         val fLat = p?.latitude ?: v0.latFim; val fLon = p?.longitude ?: v0.lonFim
         var dest = Destino.paraViagem(ctx, v0.inicio, v0.fim)

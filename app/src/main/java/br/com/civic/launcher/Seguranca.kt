@@ -57,7 +57,7 @@ class Seguranca private constructor(private val ctx: Context) {
     /** A cada leitura do OBD. */
     fun amostra(d: DadosObd, demonstracao: Boolean) {
         if (demonstracao) return
-        val agora = System.currentTimeMillis()
+        val agora = SystemClock.elapsedRealtime() // relógio que não volta nem salta (o da multimídia às vezes reinicia na data errada e corrige depois)
         // Só conta como "OBD respondendo" se veio leitura de verdade (ao cair, o monitor manda um registro vazio).
         if (d.rpm != null || d.velocidade != null) ultimaObd = agora
         val rpm = d.rpm ?: 0
@@ -93,7 +93,7 @@ class Seguranca private constructor(private val ctx: Context) {
      * Faz a mesma checagem de uso incomum / vigia total e zera a contagem de fadiga.
      */
     fun partidaPorGps() {
-        val agora = System.currentTimeMillis()
+        val agora = SystemClock.elapsedRealtime()
         if (agora - paradoDesde > 15 * 60_000L || dirigindoDesde == 0L) dirigindoDesde = 0L
         usoIncomum(agora)
     }
@@ -103,7 +103,7 @@ class Seguranca private constructor(private val ctx: Context) {
      * a condução (frenagem, aceleração, excesso de velocidade) e a fadiga continuam sendo medidas por aqui.
      */
     fun amostraGps(velKmh: Float) {
-        val agora = System.currentTimeMillis()
+        val agora = SystemClock.elapsedRealtime()
         verificarPerdaObd(velKmh, agora)
         if (agora - ultimaObd < 5_000L) return
         if (velKmh >= 3f) { condicao(velKmh, agora); fadiga(velKmh, agora) }
@@ -132,7 +132,8 @@ class Seguranca private constructor(private val ctx: Context) {
         }
     }
 
-    private fun usoIncomum(agora: Long) {
+    private fun usoIncomum(@Suppress("UNUSED_PARAMETER") monotonico: Long) {
+        val agora = System.currentTimeMillis() // relógio de parede: precisa da hora do dia
         val hora = Calendar.getInstance().apply { timeInMillis = agora }.get(Calendar.HOUR_OF_DAY)
         val hist = runCatching { JSONArray(prefs.getString("partidas", "[]")) }.getOrDefault(JSONArray())
         val horas = (0 until hist.length()).map { hist.getInt(it) }
@@ -172,7 +173,8 @@ class Seguranca private constructor(private val ctx: Context) {
             if (paradoDesde == 0L) paradoDesde = agora
             else if (agora - paradoDesde >= 15 * 60_000L) dirigindoDesde = 0L
         }
-        val min = if (dirigindoDesde == 0L) 0L else (agora - dirigindoDesde) / 60_000L
+        var min = if (dirigindoDesde == 0L) 0L else (agora - dirigindoDesde) / 60_000L
+        if (min > 16 * 60) { dirigindoDesde = agora; min = 0L } // nenhuma viagem contínua dura 16 h: contagem inválida, recomeça
         val hora = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val msg = when {
             min >= 120 -> "Você está dirigindo há ${min / 60} h ${min % 60} min sem pausa. Pare em local seguro e descanse alguns minutos."
@@ -222,7 +224,7 @@ class Seguranca private constructor(private val ctx: Context) {
     fun cancelarColisao() {
         principal.removeCallbacks(tique)
         colisao = null
-        silencioColisaoAte = System.currentTimeMillis() + 2 * 60_000L
+        silencioColisaoAte = SystemClock.elapsedRealtime() + 2 * 60_000L
     }
 
     /** "Pedir ajuda agora": não espera o fim da contagem. */
@@ -230,7 +232,7 @@ class Seguranca private constructor(private val ctx: Context) {
 
     private fun enviarColisao() {
         colisao = null
-        silencioColisaoAte = System.currentTimeMillis() + 5 * 60_000L
+        silencioColisaoAte = SystemClock.elapsedRealtime() + 5 * 60_000L
         val teste = colisaoTeste
         avisarComLocal("colisao", (if (teste) "🧪 SIMULAÇÃO\n" else "") + "🚨 POSSÍVEL COLISÃO: queda brusca de velocidade e motor desligado, sem confirmação de que está tudo bem.", simulado = teste)
         Voz.obter(ctx).falar("Aviso enviado.")
