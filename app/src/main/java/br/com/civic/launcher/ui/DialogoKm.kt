@@ -6,6 +6,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,8 @@ fun DialogoKm(aoFechar: () -> Unit) {
     var horaGravada by remember { mutableStateOf("") }
     val valido = valor != null && valor in 1..2_000_000
     val br = Locale("pt", "BR")
+    // Salvou e o servidor confirmou: mostra o sucesso por 4 s e fecha sozinho (o botão Fechar continua valendo).
+    LaunchedEffect(estado) { if (estado == "ok") { kotlinx.coroutines.delay(4_000); aoFechar() } }
     AlertDialog(
         // Fechar sem informar também conta como "perguntado hoje": só volta amanhã.
         onDismissRequest = { KmDiario.marcarHoje(ctx); aoFechar() },
