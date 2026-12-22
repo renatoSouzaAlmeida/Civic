@@ -133,6 +133,7 @@ fun HomeScreen(
     }
 
     ModalNovaVersao(atualizador)
+    AvisoAcessibilidade()
     ModalLocalizacaoSempre()
     ModalSemInternet()
     br.com.civic.launcher.Direcao.AvisoSemDivisao()
@@ -270,6 +271,33 @@ private fun AlertaColisao() {
     )
 }
 
+
+/** A multimídia desliga a acessibilidade depois de cada atualização: avisa e leva direto à tela para religar (a tela dividida depende dela). */
+@Composable
+private fun AvisoAcessibilidade() {
+    val ctx = LocalContext.current
+    val nome = android.content.ComponentName(ctx, br.com.civic.launcher.DivisorTelaService::class.java).flattenToString()
+    fun ligada() = android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        .orEmpty().split(':').any { it.equals(nome, true) }
+    var desligada by remember { mutableStateOf(!ligada()) }
+    var dispensada by remember { mutableStateOf(false) }
+    // Confere de novo a cada poucos segundos: some sozinho quando você liga na tela das Configurações.
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { desligada = !ligada(); kotlinx.coroutines.delay(3_000) } }
+    if (desligada && !dispensada) {
+        AlertDialog(
+            onDismissRequest = { dispensada = true },
+            title = { Text("Acessibilidade desligada", fontWeight = FontWeight.Bold) },
+            text = { Text("Depois da atualização a multimídia desligou o serviço \"Civic Renatin: abrir sempre o launcher\". Ele é necessário para a tela dividida.\n\nToque em \"Abrir configurações\" e ligue esse serviço.", fontSize = 18.sp) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dispensada = true
+                    runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }) { Text("Abrir configurações", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { dispensada = true }) { Text("Depois", fontSize = 20.sp) } },
+        )
+    }
+}
 
 /** Janela que aparece ao abrir o app quando há versão nova pronta (uma vez por versão e por abertura). */
 @Composable
