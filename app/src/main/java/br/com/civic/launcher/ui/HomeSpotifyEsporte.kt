@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -136,6 +138,7 @@ private fun SpotifyCapaTotal(monitor: MediaMonitor, modifier: Modifier) {
                 BotaoMidia(Icons.Filled.SkipPrevious, 58.dp, false) { monitor.anterior() }
                 BotaoMidia(if (m.tocando) Icons.Filled.Pause else Icons.Filled.PlayArrow, 74.dp, true) { if (m.temSessao || !m.permitido) monitor.alternar() else ctx.abrirSpotify() }
                 BotaoMidia(Icons.Filled.SkipNext, 58.dp, false) { monitor.proxima() }
+                if (m.acaoCurtir != null) BotaoMidia(if (m.curtida) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, 58.dp, false) { monitor.curtir() }
             }
         }
     }

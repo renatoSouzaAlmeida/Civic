@@ -27,13 +27,14 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.49", "22/12", "Spotify", "Botão de coração para curtir a música (Músicas Curtidas) nos cartões do Spotify, quando o Spotify oferece a ação."),
         Evolucao("1.4.47", "18/12", "Segurança", "Corrigido o aviso falso de fadiga (“dirigindo há 23760 h”): a contagem usa um relógio que não é afetado pelo ajuste de data da multimídia. Viagens com relógio errado não são mais gravadas."),
         Evolucao("1.4.39 a 1.4.42 e 1.4.46", "13 e 15/12", "Destino da viagem", "Atalhos de lugares conhecidos (Casa, Trabalho e os seus), pergunta “Para onde você vai?” ao sair, busca por nome ou endereço (“Informar destino”) e reconhecimento do lugar ao chegar. O destino vai para o aviso do Telegram e para o banco (Casa Tech)."),
         Evolucao("1.4.45", "15/12", "Atualização do app", "O aviso na barra do topo ficou simples: “verificando…” em laranja, sem mostrar o erro técnico quando não há internet."),
         Evolucao("1.4.44", "15/12", "Histórico de versões", "Nova página em Config com a lista das evoluções do app, por versão e módulo."),
         Evolucao("1.4.43", "15/12", "Tema", "O tema automático segue só o horário (claro de dia, escuro à noite); o farol aceso não conta mais."),
         Evolucao("1.4.37 e 1.4.38", "12/12", "Central de notificações", "Passou a abrir como pop-up no centro da tela, sem quebrar o título em janela estreita."),
-        Evolucao("1.4.16 a 1.4.36", "09 a 12/12", "Tela dividida", "Detecção da divisão pelo tamanho da janela, cockpit só depois de dividir, entrada própria no seletor da multimídia, recuo da Home pela faixa coberta (acessibilidade), botões da Home em faixa própria, registro de diagnóstico no banco e divisão automática a partir do mapa, tocando no item da lista da multimídia."),
+        Evolucao("1.4.16 a 1.4.36 e 1.4.49", "09 a 12/12 e 22/12", "Tela dividida", "Quando a multimídia divide em cima/embaixo e deixa só a barra escura, o app desfaz a divisão e volta ao launcher. Detecção da divisão pelo tamanho da janela, cockpit só depois de dividir, entrada própria no seletor da multimídia, recuo da Home pela faixa coberta (acessibilidade), botões da Home em faixa própria, registro de diagnóstico no banco e divisão automática a partir do mapa, tocando no item da lista da multimídia."),
         Evolucao("1.4.17 e 1.4.29", "09 e 10/12", "Painel de direção", "Ícone de ajustes com todas as opções do modo; novo estilo Dividido (Spotify de um lado; velocidade, setas, dados do motor e atalhos do carro do outro)."),
         Evolucao("1.4.34", "11/12", "Viagens", "A análise de cada viagem no launcher ganhou o layout da análise de condução da web: indicadores, nota com ranking, eventos, gráficos, linha do tempo e sinais do carro."),
         Evolucao("1.4.31 a 1.4.33 e 1.4.48", "11 e 22/12", "Km do veículo", "Botão na Home, atalho no ícone do app e pergunta diária; o km é gravado no banco e só aparece como salvo depois da confirmação do servidor. Depois de salvo, a janela mostra o sucesso por 4 segundos e fecha sozinha."),

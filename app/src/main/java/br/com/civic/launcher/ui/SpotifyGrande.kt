@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -68,6 +70,7 @@ internal fun SpotifyGrande(
             Botao(Icons.Filled.SkipPrevious, false, tamanho, texto, trilho, azul) { monitor.anterior() }
             Botao(if (m.tocando) Icons.Filled.Pause else Icons.Filled.PlayArrow, true, tamanho, texto, trilho, azul) { if (m.temSessao || !m.permitido) monitor.alternar() else ctx.abrirSpotify() }
             Botao(Icons.Filled.SkipNext, false, tamanho, texto, trilho, azul) { monitor.proxima() }
+            if (m.acaoCurtir != null) Botao(if (m.curtida) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, false, tamanho, texto, trilho, azul) { monitor.curtir() }
         }
     }
 

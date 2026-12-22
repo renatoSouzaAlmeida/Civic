@@ -102,6 +102,7 @@ fun CartaoSpotify(monitor: MediaMonitor, modifier: Modifier) {
                     if (compacto) 60.dp else 76.dp, Cores.Destaque, Color.White,
                 ) { if (m.temSessao || !m.permitido) monitor.alternar() else ctx.abrirSpotify() }
                 BotaoRedondo(Icons.Filled.SkipNext, if (compacto) 48.dp else 60.dp, Cores.Chip, Cores.Texto) { monitor.proxima() }
+                if (m.acaoCurtir != null) BotaoRedondo(if (m.curtida) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (compacto) 48.dp else 60.dp, Cores.Chip, Cores.Destaque) { monitor.curtir() }
             }
         }
     }

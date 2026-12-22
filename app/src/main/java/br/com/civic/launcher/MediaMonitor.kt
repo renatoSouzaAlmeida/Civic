@@ -25,6 +25,9 @@ data class MusicaUi(
     val posicao: Long = 0,
     val atualizadoEm: Long = 0,
     val velocidade: Float = 1f,
+    /** Ação “curtir” que o próprio player oferece (Spotify: adicionar às Músicas Curtidas), se existir. [curtida] = já está curtida. */
+    val acaoCurtir: String? = null,
+    val curtida: Boolean = false,
 )
 
 /** Observa a sessão de mídia ativa (Spotify tem prioridade) e expõe estado + controles. */
@@ -96,7 +99,19 @@ class MediaMonitor(private val ctx: Context) {
             posicao = (c.playbackState?.position ?: 0).coerceAtLeast(0),
             atualizadoEm = c.playbackState?.lastPositionUpdateTime ?: 0,
             velocidade = c.playbackState?.playbackSpeed ?: 1f,
+            acaoCurtir = acaoCurtir()?.action,
+            curtida = acaoCurtir()?.let { it.name.toString().contains(Regex("remov|descurt|unlike|tirar|desfaz", RegexOption.IGNORE_CASE)) } ?: false,
         )
+    }
+
+    private val padraoCurtir = Regex("curt|like|favorit|salvar|save|cole[cç]|heart|adicionar|add", RegexOption.IGNORE_CASE)
+    private fun acaoCurtir(): PlaybackState.CustomAction? =
+        controller?.playbackState?.customActions?.firstOrNull { padraoCurtir.containsMatchIn(it.action) || padraoCurtir.containsMatchIn(it.name.toString()) }
+
+    /** Adiciona (ou tira) a música atual das curtidas, pelo botão que o player expõe na sessão de mídia. */
+    fun curtir() {
+        val a = acaoCurtir() ?: return
+        controller?.transportControls?.sendCustomAction(a, null)
     }
 
     /** Reserva sem permissão nenhuma: manda a tecla de mídia ao player ativo. */

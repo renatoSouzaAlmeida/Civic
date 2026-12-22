@@ -66,9 +66,14 @@ object Direcao {
                 principal.postDelayed({ log(ctx, "resultado final: janelas=${resumoJanelas()}") }, 2000)
             } else if (tentativa < 8) escolherLado(ctx, tentativa + 1)
             else {
-                log(ctx, "não achei o item na lista; abrindo o cockpit ao lado. janelas=${resumoJanelas()}")
-                aberta = true
-                runCatching { ctx.startActivity(Intent(ctx, MainActivityDividida::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)) }
+                // A multimídia dividiu em cima/embaixo e a lista não apareceu: sobra só a barra escura. Desfaz a divisão e volta ao launcher,
+                // de onde o botão de tela dividida da multimídia funciona (divide Waze e launcher lado a lado).
+                log(ctx, "não achei o item na lista; desfazendo a divisão. janelas=${resumoJanelas()}")
+                DivisorTelaService.alternarDivisao(); divididoPorNos = false; aberta = false
+                principal.postDelayed({
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    Toast.makeText(ctx, "Agora toque no botão de tela dividida da multimídia.", Toast.LENGTH_LONG).show()
+                }, 700)
             }
         }, 600)
     }
