@@ -54,17 +54,20 @@ object Direcao {
             log(ctx, "mapa na frente: pedido ao sistema=$alternou, janelas=${resumoJanelas()}")
             if (!alternou) { semDivisaoAviso(ctx, intentMapa, abrirMapa = false); return@postDelayed }
             divididoPorNos = true
-            escolherLado(ctx, 1)
+            escolherLado(ctx, intentMapa, 1)
         }, 1800)
     }
 
     /** Espera a lista da multimídia aparecer e toca no cockpit; se não achar o item, abre o cockpit ao lado pelo sistema. */
-    private fun escolherLado(ctx: Context, tentativa: Int) {
+    private fun escolherLado(ctx: Context, intentMapa: Intent?, tentativa: Int) {
         principal.postDelayed({
             if (DivisorTelaService.tocarTexto("tela dividida")) {
                 log(ctx, "toquei em \"Civic Renatin (tela dividida)\" (tentativa $tentativa)"); aberta = true
-                principal.postDelayed({ log(ctx, "resultado final: janelas=${resumoJanelas()}") }, 2000)
-            } else if (tentativa < 8) escolherLado(ctx, tentativa + 1)
+                principal.postDelayed({
+                    log(ctx, "resultado final: janelas=${resumoJanelas()}")
+                    if (launcherEstreito()) consertarFaixa(ctx, intentMapa)
+                }, 2000)
+            } else if (tentativa < 8) escolherLado(ctx, intentMapa, tentativa + 1)
             else {
                 // A multimídia dividiu em cima/embaixo e a lista não apareceu: sobra só a barra escura. Desfaz a divisão e volta ao launcher,
                 // de onde o botão de tela dividida da multimídia funciona (divide Waze e launcher lado a lado).
@@ -76,6 +79,20 @@ object Direcao {
                 }, 700)
             }
         }, 600)
+    }
+
+    /** Depois da divisão em cima/embaixo da multimídia o launcher fica reduzido a uma tira (largura mínima) e sobra uma barra escura. */
+    private fun launcherEstreito(): Boolean =
+        DivisorTelaService.janelas()?.any { (p, r) -> p == "br.com.civic.launcher" && r.width() < 500 } == true
+
+    /** Repete o que o dono fazia à mão: Início e pedir de novo; com o launcher já dividido, o mapa abre ao lado e a tela se refaz sem a barra. */
+    private fun consertarFaixa(ctx: Context, intentMapa: Intent?) {
+        log(ctx, "launcher ficou estreito; refazendo a divisão (Início + mapa ao lado)")
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        principal.postDelayed({
+            lancarMapa(ctx, intentMapa)
+            principal.postDelayed({ log(ctx, "depois de refazer: janelas=${resumoJanelas()}") }, 2500)
+        }, 900)
     }
 
     /**
