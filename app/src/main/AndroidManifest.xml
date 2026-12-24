@@ -30,6 +30,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Só vale se for concedida uma vez por adb: deixa o app religar sozinho a acessibilidade que a multimídia desliga ao desligar. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <!-- Comando de voz curto (botão do microfone). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- SOS: SMS aos contatos de emergência (só se a multimídia tiver telefonia) -->

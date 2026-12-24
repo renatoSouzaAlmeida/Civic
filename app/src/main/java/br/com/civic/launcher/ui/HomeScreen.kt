@@ -282,7 +282,7 @@ private fun AvisoAcessibilidade() {
     var desligada by remember { mutableStateOf(!ligada()) }
     var dispensada by remember { mutableStateOf(false) }
     // Confere de novo a cada poucos segundos: some sozinho quando você liga na tela das Configurações.
-    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { desligada = !ligada(); kotlinx.coroutines.delay(3_000) } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { br.com.civic.launcher.AcessibilidadeAuto.religar(ctx); desligada = !ligada(); kotlinx.coroutines.delay(3_000) } }
     if (desligada && !dispensada) {
         AlertDialog(
             onDismissRequest = { dispensada = true },

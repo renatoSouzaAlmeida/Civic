@@ -27,6 +27,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.52", "24/12", "Destino e acessibilidade", "O botão Direção agora manda o destino escolhido (Casa, Trabalho, lugar ou busca) para o Waze. A acessibilidade pode ser religada sozinha ao ligar a multimídia, se a permissão especial for concedida por adb."),
         Evolucao("1.4.50", "22/12", "Acessibilidade", "Aviso ao abrir o app quando a acessibilidade (necessária para a tela dividida) foi desligada pela multimídia após a atualização, com atalho direto para a tela de ligar."),
         Evolucao("1.4.49", "22/12", "Spotify", "Botão de coração para curtir a música (Músicas Curtidas) nos cartões do Spotify, quando o Spotify oferece a ação."),
         Evolucao("1.4.47", "18/12", "Segurança", "Corrigido o aviso falso de fadiga (“dirigindo há 23760 h”): a contagem usa um relógio que não é afetado pelo ajuste de data da multimídia. Viagens com relógio errado não são mais gravadas."),

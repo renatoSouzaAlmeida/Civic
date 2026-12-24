@@ -38,8 +38,35 @@ private fun Context.iniciarPainel(): Boolean {
 
 private fun Context.emTelaDividida() = Configuracoes.obter(this).modoDirecao == ModoDirecao.Dividido
 
+/** Se o dono escolheu um destino nas últimas 3 h (Casa, Trabalho, lugar ou busca), devolve a intenção que manda o mapa navegar até ele. */
+private fun Context.intentDestinoEscolhido(): Intent? {
+    val p = getSharedPreferences("destinos", Context.MODE_PRIVATE)
+    val nome = p.getString("escolhido", null) ?: return null
+    if (System.currentTimeMillis() - p.getLong("escolhido_em", 0L) > 3 * 3_600_000L) return null
+    val lat = p.getString("escolhido_lat", null)?.toDoubleOrNull(); val lon = p.getString("escolhido_lon", null)?.toDoubleOrNull()
+    Destino.carregar(this)
+    val config = Configuracoes.obter(this)
+    val mapa = config.mapa
+    val lugar = Destino.lugares.firstOrNull { it.nome.equals(nome, true) }
+    val endereco = when {
+        nome.equals("Casa", true) -> config.enderecoCasa
+        nome.equals("Trabalho", true) -> config.enderecoTrabalho
+        else -> lugar?.endereco.orEmpty()
+    }
+    val la = lat ?: lugar?.lat; val lo = lon ?: lugar?.lon
+    val uri = when {
+        la != null && lo != null -> if (mapa == MapaPreferido.Waze) "waze://?ll=$la,$lo&navigate=yes" else "google.navigation:q=$la,$lo"
+        endereco.isNotBlank() -> if (mapa == MapaPreferido.Waze) "waze://?q=${Uri.encode(endereco)}&navigate=yes" else "google.navigation:q=${Uri.encode(endereco)}"
+        mapa == MapaPreferido.Waze && (nome.equals("Casa", true) || nome.equals("Trabalho", true)) -> "waze://?favorite=${if (nome.equals("Casa", true)) "Home" else "Work"}&navigate=yes"
+        else -> return null
+    }
+    return Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(mapa.pacote)
+}
+
 fun Context.abrirNavegacaoComPainel() {
-    if (emTelaDividida()) Direcao.iniciar(this) else if (iniciarPainel()) abrirNavegacao()
+    val destino = intentDestinoEscolhido()
+    if (emTelaDividida()) Direcao.iniciar(this, destino)
+    else if (iniciarPainel()) { if (destino != null) runCatching { startActivity(destino.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { abrirNavegacao() } else abrirNavegacao() }
 }
 
 /**
