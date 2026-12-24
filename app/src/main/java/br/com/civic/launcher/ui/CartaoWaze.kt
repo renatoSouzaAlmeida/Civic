@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -46,8 +47,10 @@ import br.com.civic.launcher.obd.ObdMonitor
 fun CartaoWaze(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
     val ctx = LocalContext.current
     val config = remember { Configuracoes.obter(ctx) }
+    var escolhendo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (escolhendo) DialogoEscolherDestino { escolhendo = false }
     BoxWithConstraints(
-        modifier.toqueSuave { ctx.abrirNavegacaoComPainel() }.clip(FormaCartao).border(1.dp, Cores.Borda, FormaCartao)
+        modifier.toqueSuave { Destino.carregar(ctx); escolhendo = true }.clip(FormaCartao).border(1.dp, Cores.Borda, FormaCartao)
     ) {
         MapaDecorativo(Modifier.fillMaxSize())
         val compacto = maxHeight < 300.dp
@@ -82,6 +85,35 @@ fun CartaoWaze(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
             }
         }
     }
+}
+
+/** Toque no cartão do mapa: lista os destinos cadastrados; o escolhido vai para o mapa padrão já navegando. */
+@Composable
+private fun DialogoEscolherDestino(aoFechar: () -> Unit) {
+    val ctx = LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Para onde vamos?", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable fun Linha(icone: androidx.compose.ui.graphics.vector.ImageVector, texto: String, detalhe: String = "", acao: () -> Unit) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Cores.Chip).clickable { aoFechar(); acao() }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(icone, null, tint = Cores.Destaque, modifier = Modifier.size(26.dp))
+                        Column { Text(texto, fontSize = 19.sp, fontWeight = FontWeight.Bold); if (detalhe.isNotBlank()) Text(detalhe, fontSize = 13.sp, color = Cores.TextoSuave, maxLines = 1) }
+                    }
+                }
+                Linha(Icons.Filled.Home, "Casa") { ctx.navegarFavorito("Home") }
+                Linha(Icons.Filled.Work, "Trabalho") { ctx.navegarFavorito("Work") }
+                Destino.lugares.forEach { l -> Linha(Icons.Filled.Place, l.nome, l.endereco) { ctx.navegarLugar(l) } }
+                Linha(Icons.Filled.Navigation, "Só abrir o mapa") { ctx.abrirNavegacaoComPainel() }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = aoFechar) { Text("Fechar", fontSize = 18.sp) } },
+    )
 }
 
 @Composable
