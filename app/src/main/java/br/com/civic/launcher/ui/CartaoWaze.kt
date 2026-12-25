@@ -89,7 +89,7 @@ fun CartaoWaze(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
 
 /** Toque no cartão do mapa: lista os destinos cadastrados; o escolhido vai para o mapa padrão já navegando. */
 @Composable
-private fun DialogoEscolherDestino(aoFechar: () -> Unit) {
+fun DialogoEscolherDestino(aoFechar: () -> Unit) {
     val ctx = LocalContext.current
     androidx.compose.material3.AlertDialog(
         onDismissRequest = aoFechar,

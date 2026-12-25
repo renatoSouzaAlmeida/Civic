@@ -34,6 +34,7 @@ import br.com.civic.launcher.MediaMonitor
 import br.com.civic.launcher.R
 import br.com.civic.launcher.Sensores
 import br.com.civic.launcher.Veiculo
+import br.com.civic.launcher.Destino
 import br.com.civic.launcher.abrirNavegacaoComPainel
 import br.com.civic.launcher.navegarFavorito
 import br.com.civic.launcher.obd.DadosObd
@@ -78,6 +79,8 @@ internal fun LuzesCarro(d: DadosObd, modifier: Modifier = Modifier, tamanho: Int
 internal fun CartaoNavegacaoApps(modifier: Modifier, comFavoritos: Boolean = false) {
     val ctx = LocalContext.current
     val config = remember { Configuracoes.obter(ctx) }
+    var escolhendo by remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (escolhendo) DialogoEscolherDestino { escolhendo = false }
     Column(modifier.cartaoSuave().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Navegação", color = Cores.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -85,7 +88,7 @@ internal fun CartaoNavegacaoApps(modifier: Modifier, comFavoritos: Boolean = fal
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(MapaPreferido.GoogleMaps to Icons.Filled.Place, MapaPreferido.Waze to Icons.Filled.Navigation).forEach { (m, icone) ->
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Cores.Chip).clickable { config.salvarMapa(m); ctx.abrirNavegacaoComPainel() }.padding(horizontal = 12.dp, vertical = 12.dp),
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Cores.Chip).clickable { config.salvarMapa(m); Destino.carregar(ctx); escolhendo = true }.padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (m == MapaPreferido.Waze) Cores.Waze else Color.White), contentAlignment = Alignment.Center) {
                         Icon(icone, null, tint = if (m == MapaPreferido.Waze) Color.White else Color(0xFFEA4335), modifier = Modifier.size(22.dp))
@@ -103,7 +106,7 @@ internal fun CartaoNavegacaoApps(modifier: Modifier, comFavoritos: Boolean = fal
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Cores.Destaque).clickable { ctx.abrirNavegacaoComPainel() }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Cores.Destaque).clickable { Destino.carregar(ctx); escolhendo = true }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Icon(Icons.Filled.Navigation, null, tint = Color.White, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(10.dp))
                 Text("Iniciar direção", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }

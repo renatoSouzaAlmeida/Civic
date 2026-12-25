@@ -288,7 +288,9 @@ private fun Celula(icone: ImageVector?, valor: String, unidade: String, rotulo: 
 private fun MapaCompacto(sensores: Sensores, modifier: Modifier) {
     val ctx = LocalContext.current
     val config = Configuracoes.obter(ctx)
-    Box(modifier.cartaoSuave().clickable { ctx.abrirNavegacaoComPainel() }) {
+    var escolhendo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (escolhendo) DialogoEscolherDestino { escolhendo = false }
+    Box(modifier.cartaoSuave().clickable { br.com.civic.launcher.Destino.carregar(ctx); escolhendo = true }) {
         MapaDecorativo(Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
             0f to Cores.CartaoSolido.copy(alpha = 0.85f), 0.6f to Cores.CartaoSolido.copy(alpha = 0.2f), 1f to Color.Transparent)))
