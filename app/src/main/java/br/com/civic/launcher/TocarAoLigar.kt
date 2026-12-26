@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Handler
-import android.os.Looper
 import android.view.KeyEvent
 
 /**
@@ -13,7 +12,8 @@ import android.view.KeyEvent
  * então não pausa uma música que já esteja tocando. Tenta aos 10, 25, 45 e 75 s (o áudio e o Bluetooth demoram a ficar prontos).
  */
 object TocarAoLigar {
-    private val principal = Handler(Looper.getMainLooper())
+    // Tudo roda numa thread própria: mandar tecla de mídia é uma chamada ao sistema que pode ficar parada (e travava o app inteiro na thread principal).
+    private val principal = Handler(android.os.HandlerThread("tocar-ao-ligar").apply { start() }.looper)
 
     private val tentativas = listOf(10_000L, 25_000L, 45_000L, 75_000L)
 

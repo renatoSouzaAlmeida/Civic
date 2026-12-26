@@ -27,6 +27,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.61", "26/12", "Estabilidade", "O religar sozinho da acessibilidade fica desligado por padrão (opção em Config.), pois coincidiu com reinícios do app ao ligar a multimídia, e o play automático do Spotify roda fora da thread principal."),
         Evolucao("1.4.60", "26/12", "Painel de direção", "Novos estilos Modelo A (completo) e Modelo B (minimalista): faixas horizontais no topo ou embaixo, com fundo escuro ou transparente, conforme a especificação de design."),
         Evolucao("1.4.58", "26/12", "Estabilidade", "O app passa a registrar o motivo de qualquer falha que o derrube, e o religar da acessibilidade espera o sistema ligar e tenta no máximo uma vez por minuto."),
         Evolucao("1.4.57 e 1.4.59", "26/12", "Spotify", "Ao ligar a multimídia, o Spotify toca sozinho o que estava engatilhado (opção em Config. > Ao ligar a multimídia): primeiro pela tecla de mídia do sistema e, se não tocar, abrindo o Spotify por um instante."),

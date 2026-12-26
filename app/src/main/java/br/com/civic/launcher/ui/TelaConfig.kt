@@ -168,6 +168,11 @@ fun TelaConfig() {
                     Opcao("Tocar ao ligar", config.tocarAoLigar, Modifier.weight(1f)) { config.salvarTocarAoLigar(true) }
                     Opcao("Não tocar", !config.tocarAoLigar, Modifier.weight(1f)) { config.salvarTocarAoLigar(false) }
                 }
+                Text("Acessibilidade: religar sozinho o serviço da tela dividida (precisa da permissão por adb). Teste: pode causar reinícios do app ao ligar.", color = Cores.TextoSuave, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Opcao("Religar sozinho", config.religarAcessibilidade, Modifier.weight(1f)) { config.salvarReligarAcessibilidade(true) }
+                    Opcao("Só avisar", !config.religarAcessibilidade, Modifier.weight(1f)) { config.salvarReligarAcessibilidade(false) }
+                }
                 val home = remember { br.com.civic.launcher.Abertura.telaInicialPadrao(ctx) }
                 val ehHome = home == ctx.packageName
                 Text(

@@ -20,7 +20,7 @@ object AcessibilidadeAuto {
     /** Liga o serviço se estiver desligado e houver permissão. Devolve true se ele está ligado ao final. */
     fun religar(ctx: Context): Boolean {
         if (ligada(ctx)) return true
-        if (!temPermissao(ctx)) return false
+        if (!Configuracoes.obter(ctx).religarAcessibilidade || !temPermissao(ctx)) return false
         // No máximo 1 tentativa por minuto (vale mesmo se o app reiniciar): ligar em laço mexia nas configurações do sistema sem parar.
         val prefs = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
         val agora = System.currentTimeMillis()
