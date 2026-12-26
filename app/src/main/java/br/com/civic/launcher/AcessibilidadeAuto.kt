@@ -21,6 +21,11 @@ object AcessibilidadeAuto {
     fun religar(ctx: Context): Boolean {
         if (ligada(ctx)) return true
         if (!temPermissao(ctx)) return false
+        // No máximo 1 tentativa por minuto (vale mesmo se o app reiniciar): ligar em laço mexia nas configurações do sistema sem parar.
+        val prefs = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
+        val agora = System.currentTimeMillis()
+        if (agora - prefs.getLong("acess_ultima_tentativa", 0L) < 60_000L) return false
+        prefs.edit().putLong("acess_ultima_tentativa", agora).apply()
         return runCatching {
             val atual = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
             val novo = if (atual.isBlank()) nome(ctx) else "$atual:${nome(ctx)}"
