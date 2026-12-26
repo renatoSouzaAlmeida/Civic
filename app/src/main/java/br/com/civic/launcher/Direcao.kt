@@ -32,6 +32,11 @@ object Direcao {
     private var semDivisao by mutableStateOf(false)
     private var divididoPorNos = false
     private val principal = Handler(Looper.getMainLooper())
+    /**
+     * Toda chamada ao serviço de acessibilidade (janelas, tocar na lista, dividir) é uma ligação ao sistema que pode ficar parada enquanto a multimídia
+     * anima a divisão. Na thread principal isso travava o app ("não está respondendo") e, junto, a multimídia inteira: por isso roda numa thread própria.
+     */
+    private val fundo = Handler(android.os.HandlerThread("divisao-tela").apply { start() }.looper)
 
     private fun atividade(ctx: Context): Activity? { var c: Context? = ctx; while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }; return null }
 
@@ -49,7 +54,7 @@ object Direcao {
         if (br.com.civic.launcher.ui.janelaDividida(ctx)) { log(ctx, "já dividida; mapa ao lado"); aberta = true; lancarMapa(ctx, intentMapa); return }
         if (!DivisorTelaService.ativo()) { log(ctx, "serviço de acessibilidade desligado"); aberta = false; semDivisaoAviso(ctx, intentMapa); return }
         lancarMapa(ctx, intentMapa, lado = false)
-        principal.postDelayed({
+        fundo.postDelayed({
             val alternou = DivisorTelaService.alternarDivisao()
             log(ctx, "mapa na frente: pedido ao sistema=$alternou, janelas=${resumoJanelas()}")
             if (!alternou) { semDivisaoAviso(ctx, intentMapa, abrirMapa = false); return@postDelayed }
@@ -60,39 +65,20 @@ object Direcao {
 
     /** Espera a lista da multimídia aparecer e toca no cockpit; se não achar o item, abre o cockpit ao lado pelo sistema. */
     private fun escolherLado(ctx: Context, intentMapa: Intent?, tentativa: Int) {
-        principal.postDelayed({
+        fundo.postDelayed({
             if (DivisorTelaService.tocarTexto("tela dividida")) {
                 log(ctx, "toquei em \"Civic Renatin (tela dividida)\" (tentativa $tentativa)"); aberta = true
-                principal.postDelayed({
+                fundo.postDelayed({
                     log(ctx, "resultado final: janelas=${resumoJanelas()}")
-                    if (launcherEstreito()) consertarFaixa(ctx, intentMapa)
                 }, 2000)
             } else if (tentativa < 8) escolherLado(ctx, intentMapa, tentativa + 1)
             else {
-                // A multimídia dividiu em cima/embaixo e a lista não apareceu: sobra só a barra escura. Desfaz a divisão e volta ao launcher,
-                // de onde o botão de tela dividida da multimídia funciona (divide Waze e launcher lado a lado).
-                log(ctx, "não achei o item na lista; desfazendo a divisão. janelas=${resumoJanelas()}")
-                DivisorTelaService.alternarDivisao(); divididoPorNos = false; aberta = false
-                principal.postDelayed({
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Toast.makeText(ctx, "Agora toque no botão de tela dividida da multimídia.", Toast.LENGTH_LONG).show()
-                }, 700)
+                // A lista não apareceu: abre o cockpit ao lado pelo sistema. Não desfaz a divisão nem repete o pedido (dividir duas vezes seguidas travava a multimídia).
+                log(ctx, "não achei o item na lista; abrindo o cockpit ao lado. janelas=${resumoJanelas()}")
+                aberta = true
+                runCatching { ctx.startActivity(Intent(ctx, MainActivityDividida::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)) }
             }
         }, 600)
-    }
-
-    /** Depois da divisão em cima/embaixo da multimídia o launcher fica reduzido a uma tira (largura mínima) e sobra uma barra escura. */
-    private fun launcherEstreito(): Boolean =
-        DivisorTelaService.janelas()?.any { (p, r) -> p == "br.com.civic.launcher" && r.width() < 500 } == true
-
-    /** Repete o que o dono fazia à mão: Início e pedir de novo; com o launcher já dividido, o mapa abre ao lado e a tela se refaz sem a barra. */
-    private fun consertarFaixa(ctx: Context, intentMapa: Intent?) {
-        log(ctx, "launcher ficou estreito; refazendo a divisão (Início + mapa ao lado)")
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        principal.postDelayed({
-            lancarMapa(ctx, intentMapa)
-            principal.postDelayed({ log(ctx, "depois de refazer: janelas=${resumoJanelas()}") }, 2500)
-        }, 900)
     }
 
     /**
@@ -102,21 +88,21 @@ object Direcao {
     private fun semDivisaoAviso(ctx: Context, intentMapa: Intent?, abrirMapa: Boolean = true) {
         val prefs = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
         if (!DivisorTelaService.ativo() && !prefs.getBoolean("aviso_divisao_visto", false)) { semDivisao = true; return }
-        Toast.makeText(ctx, "A tela não dividiu: use o botão de tela dividida da multimídia. Abrindo o mapa.", Toast.LENGTH_LONG).show()
+        principal.post { Toast.makeText(ctx, "A tela não dividiu: use o botão de tela dividida da multimídia. Abrindo o mapa.", Toast.LENGTH_LONG).show() }
         if (abrirMapa) lancarMapa(ctx, intentMapa, lado = false)
     }
 
     private fun lancarMapa(ctx: Context, intentMapa: Intent?, lado: Boolean = true) {
         val mapa = Configuracoes.obter(ctx).mapa
         val intent = intentMapa ?: ctx.packageManager.getLaunchIntentForPackage(mapa.pacote)
-        if (intent == null) { Toast.makeText(ctx, "App de navegação não instalado: ${mapa.pacote}", Toast.LENGTH_LONG).show(); return }
+        if (intent == null) { principal.post { Toast.makeText(ctx, "App de navegação não instalado: ${mapa.pacote}", Toast.LENGTH_LONG).show() }; return }
         runCatching { ctx.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (lado) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)) }
     }
 
     /** Fecha o cockpit (e desfaz a divisão, se foi este app que dividiu). */
     fun fechar() {
         aberta = false
-        if (divididoPorNos) { divididoPorNos = false; DivisorTelaService.alternarDivisao() }
+        if (divididoPorNos) { divididoPorNos = false; fundo.post { DivisorTelaService.alternarDivisao() } }
     }
 
     private fun visto(ctx: Context) {
