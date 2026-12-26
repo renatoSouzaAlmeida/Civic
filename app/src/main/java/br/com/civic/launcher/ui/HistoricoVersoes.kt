@@ -28,7 +28,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
 object HistoricoVersoes {
     val itens = listOf(
         Evolucao("1.4.58", "26/12", "Estabilidade", "O app passa a registrar o motivo de qualquer falha que o derrube, e o religar da acessibilidade espera o sistema ligar e tenta no máximo uma vez por minuto."),
-        Evolucao("1.4.57", "26/12", "Spotify", "Ao ligar a multimídia, o Spotify toca sozinho em segundo plano o que estava engatilhado (opção em Config. > Ao ligar a multimídia)."),
+        Evolucao("1.4.57 e 1.4.59", "26/12", "Spotify", "Ao ligar a multimídia, o Spotify toca sozinho o que estava engatilhado (opção em Config. > Ao ligar a multimídia): primeiro pela tecla de mídia do sistema e, se não tocar, abrindo o Spotify por um instante."),
         Evolucao("1.4.53 e 1.4.54", "24 e 25/12", "Destino", "Em todos os layouts da Home, tocar no mapa abre uma janela com os destinos cadastrados (Casa, Trabalho e lugares); o escolhido vai para o mapa padrão já navegando."),
         Evolucao("1.4.52", "24/12", "Destino e acessibilidade", "O botão Direção agora manda o destino escolhido (Casa, Trabalho, lugar ou busca) para o Waze. A acessibilidade pode ser religada sozinha ao ligar a multimídia, se a permissão especial for concedida por adb."),
         Evolucao("1.4.50", "22/12", "Acessibilidade", "Aviso ao abrir o app quando a acessibilidade (necessária para a tela dividida) foi desligada pela multimídia após a atualização, com atalho direto para a tela de ligar."),
