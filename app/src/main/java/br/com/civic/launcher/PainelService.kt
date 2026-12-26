@@ -68,15 +68,21 @@ class PainelService : Service() {
         remover()
         val tela = resources.displayMetrics
         val paisagem = tela.widthPixels >= tela.heightPixels
-        val posicao = PosicaoPainel.ler(this).resolver(paisagem)
+        val estiloAtual = br.com.civic.launcher.ui.EstiloPainel.ler(this)
+        var posicao = PosicaoPainel.ler(this).resolver(paisagem)
+        // Os modelos A e B são faixas horizontais: coluna (direita/esquerda) vira topo.
+        if (estiloAtual.ehModelo && posicao.vertical) posicao = PosicaoPainel.Topo
         val vertical = posicao.vertical
+        // Modelos A/B: medidas em dp de referência (1000 dp de largura de tela); fator = px por dp.
+        val fator = tela.widthPixels.coerceAtLeast(tela.heightPixels) / 1000f
         val tamanho = TamanhoPainel.ler(this)
         // Na coluna, garante uma largura mínima (≈ 260 dp) para caber a barra e a música mesmo em celular.
         val larguraColuna = maxOf((tela.widthPixels * tamanho.fracaoLargura).toInt(), (260 * tela.density).toInt())
             .coerceAtMost(tela.widthPixels)
         val parametros = WindowManager.LayoutParams(
-            if (vertical) larguraColuna else WindowManager.LayoutParams.MATCH_PARENT,
-            if (vertical) WindowManager.LayoutParams.MATCH_PARENT else (tamanho.alturaFaixaDp * tela.density).toInt(),
+            if (estiloAtual.ehModelo) (952 * fator).toInt() else if (vertical) larguraColuna else WindowManager.LayoutParams.MATCH_PARENT,
+            if (estiloAtual.ehModelo) ((if (estiloAtual == br.com.civic.launcher.ui.EstiloPainel.ModeloA) 110 else 92) * fator).toInt()
+            else if (vertical) WindowManager.LayoutParams.MATCH_PARENT else (tamanho.alturaFaixaDp * tela.density).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
@@ -86,6 +92,11 @@ class PainelService : Service() {
                 PosicaoPainel.Topo -> Gravity.TOP
                 PosicaoPainel.Baixo -> Gravity.BOTTOM
                 else -> Gravity.END
+            }
+            if (estiloAtual.ehModelo) {
+                // Margens da especificação: 36 dp à esquerda (barra do sistema + respiro) e 12 dp do topo/base.
+                gravity = gravity or Gravity.START
+                x = (36 * fator).toInt(); y = (12 * fator).toInt()
             }
         }
 
@@ -98,7 +109,18 @@ class PainelService : Service() {
                 val fundoEscuro = br.com.civic.launcher.ui.FundoPainel.ler(this@PainelService) == br.com.civic.launcher.ui.FundoPainel.Escuro
                 // Fundo escuro: sempre no tema escuro e opaco, mais legível ao sol; transparente segue o tema do app.
                 CivicTheme(fundoEscuro || ModoTema.ler(this@PainelService).escuro(hora)) {
-                    PainelDirecao(
+                    if (estiloAtual.ehModelo) br.com.civic.launcher.ui.PainelModelo(
+                        estiloAtual == br.com.civic.launcher.ui.EstiloPainel.ModeloA, fator, sensores, monitor, obd, fundoEscuro,
+                        aoVoltarInicio = {
+                            startActivity(Intent(this@PainelService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            stopSelf()
+                        },
+                        aoAlternarPosicao = {
+                            PosicaoPainel.salvar(this@PainelService, if (posicao == PosicaoPainel.Topo) PosicaoPainel.Baixo else PosicaoPainel.Topo)
+                            Handler(Looper.getMainLooper()).post { mostrar() }
+                        },
+                        aoFechar = { stopSelf() },
+                    ) else PainelDirecao(
                         sensores, monitor, obd,
                         aoVoltarInicio = {
                             startActivity(Intent(this@PainelService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

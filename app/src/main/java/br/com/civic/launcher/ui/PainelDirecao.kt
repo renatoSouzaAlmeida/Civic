@@ -99,7 +99,12 @@ enum class EstiloPainel(val rotulo: String, val descricao: String) {
     Classico("Clássico", "Velocidade e Spotify (o de sempre)."),
     Completo("Completo", "Velocímetro grande, setas e farol, leituras do carro, viagem, clima e o Spotify com a capa."),
     Cartoes("Cartões", "Tudo em cartões: velocidade, rpm, motor, tensão, combustível, consumo, autonomia, viagem, clima e Spotify."),
-    Dividido("Dividido", "Duas áreas: o Spotify de um lado e, do outro, velocidade, setas e farol, dados do motor e atalhos do carro (volume, mudo, estacionado).");
+    Dividido("Dividido", "Duas áreas: o Spotify de um lado e, do outro, velocidade, setas e farol, dados do motor e atalhos do carro (volume, mudo, estacionado)."),
+    ModeloA("Modelo A", "Faixa horizontal completa (topo ou baixo): velocímetro, rpm, temperatura, bateria, consumo, clima e Spotify ampliado com favoritar."),
+    ModeloB("Modelo B", "Faixa horizontal minimalista (topo ou baixo): velocidade grande, rpm, temperatura, bateria, clima e Spotify ampliado com favoritar.");
+
+    /** Os modelos A e B são faixas de tamanho fixo (topo ou baixo), desenhadas por [PainelModelo]. */
+    val ehModelo get() = this == ModeloA || this == ModeloB
 
     companion object {
         fun ler(ctx: Context): EstiloPainel = runCatching { valueOf(ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE).getString("estilo_painel", null) ?: "") }.getOrDefault(Classico)
