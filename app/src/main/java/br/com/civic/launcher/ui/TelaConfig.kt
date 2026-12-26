@@ -163,6 +163,11 @@ fun TelaConfig() {
                     Opcao("Abrir o launcher", config.abrirAoLigar, Modifier.weight(1f)) { config.salvarAbrirAoLigar(true) }
                     Opcao("Não abrir", !config.abrirAoLigar, Modifier.weight(1f)) { config.salvarAbrirAoLigar(false) }
                 }
+                Text("Música: manda o Spotify tocar sozinho, em segundo plano, o que estava engatilhado (sem abrir o app na tela).", color = Cores.TextoSuave, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Opcao("Tocar ao ligar", config.tocarAoLigar, Modifier.weight(1f)) { config.salvarTocarAoLigar(true) }
+                    Opcao("Não tocar", !config.tocarAoLigar, Modifier.weight(1f)) { config.salvarTocarAoLigar(false) }
+                }
                 val home = remember { br.com.civic.launcher.Abertura.telaInicialPadrao(ctx) }
                 val ehHome = home == ctx.packageName
                 Text(

@@ -89,6 +89,7 @@ class Configuracoes private constructor(ctx: Context) {
     var geofenceFaixa by mutableStateOf(prefs.getBoolean("geofence_faixa", true))
     /** Abrir o launcher sozinho quando a multimídia liga (algumas multimídias abrem a tela do fabricante por cima). No Fit com CarPlay, desligar. */
     var abrirAoLigar by mutableStateOf(prefs.getBoolean("abrir_ao_ligar", true))
+    var tocarAoLigar by mutableStateOf(prefs.getBoolean("tocar_ao_ligar", true))
         private set
     /** Limite de velocidade (km/h) para contar excessos na viagem; 0 = não contar. */
     /** Ajuste (%) da velocidade exibida para igualar ao painel do carro. */
@@ -169,6 +170,7 @@ class Configuracoes private constructor(ctx: Context) {
     fun salvarTpmsTodos(v: Boolean) { tpmsMostrarTodos = v; prefs.edit().putBoolean("tpms_todos", v).apply() }
     fun salvarGeofenceTelegram(v: Boolean) { geofenceTelegram = v; prefs.edit().putBoolean("geofence_telegram", v).apply() }
     fun salvarGeofenceFaixa(v: Boolean) { geofenceFaixa = v; prefs.edit().putBoolean("geofence_faixa", v).apply() }
+    fun salvarTocarAoLigar(v: Boolean) { tocarAoLigar = v; prefs.edit().putBoolean("tocar_ao_ligar", v).apply() }
     fun salvarAbrirAoLigar(v: Boolean) { abrirAoLigar = v; prefs.edit().putBoolean("abrir_ao_ligar", v).apply() }
     fun salvarAjusteVelocidade(v: Int) { ajusteVelocidade = v.coerceIn(0, 20); br.com.civic.launcher.obd.VelocidadeVeiculo.ajustePct = ajusteVelocidade; prefs.edit().putInt("ajuste_velocidade", ajusteVelocidade).apply() }
     fun salvarLimiteVelocidade(v: Int) { limiteVelocidade = v; prefs.edit().putInt("limite_velocidade", v).apply() }

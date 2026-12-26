@@ -18,7 +18,7 @@ class BootReceiver : BroadcastReceiver() {
                 AcessibilidadeAuto.religar(context)
                 runCatching { ContextCompat.startForegroundService(context, Intent(context, VigiaService::class.java)) }
                 // Ao ligar a multimídia, o launcher vem para a frente (algumas abrem a tela do fabricante por cima). Não na atualização do app.
-                if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) AbrirLauncher.agendar(context)
+                if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) { AbrirLauncher.agendar(context); TocarAoLigar.agendar(context) }
             }
         }
     }
