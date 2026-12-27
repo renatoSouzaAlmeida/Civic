@@ -55,8 +55,8 @@ internal fun FotoCarro(modifier: Modifier, fracaoAltura: Float) {
                 val (px, py) = if (fit) 0.335f to 0.755f else 0.272f to 0.83f
                 val largura = (larguraFoto * 0.2f).coerceIn(64f, 132f)
                 val altura = largura * 0.34f
-                val x = (ox + px * larguraFoto - largura / 2f).coerceIn(4f, maxWidth.value - largura - 4f)
-                val y = (oy + py * alturaFoto - altura / 2f).coerceIn(4f, maxHeight.value - altura - 4f)
+                val x = (ox + px * larguraFoto - largura / 2f).coerceIn(4f, maxOf(4f, maxWidth.value - largura - 4f))
+                val y = (oy + py * alturaFoto - altura / 2f).coerceIn(4f, maxOf(4f, maxHeight.value - altura - 4f))
                 Box(Modifier.offset(x.dp, y.dp)) { PlacaMercosul(config.placaFormatada, largura.dp) }
             }
         }

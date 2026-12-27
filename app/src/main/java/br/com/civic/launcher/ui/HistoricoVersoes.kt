@@ -27,6 +27,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.63", "27/12", "Estabilidade", "Corrigida a falha que derrubava o launcher em laço (a placa do carro na Home quando a área disponível ficava pequena demais), que travava a multimídia e impedia fechar janelas e abrir a câmera de ré."),
         Evolucao("1.4.61", "26/12", "Estabilidade", "O religar sozinho da acessibilidade fica desligado por padrão (opção em Config.), pois coincidiu com reinícios do app ao ligar a multimídia, e o play automático do Spotify roda fora da thread principal."),
         Evolucao("1.4.60", "26/12", "Painel de direção", "Novos estilos Modelo A (completo) e Modelo B (minimalista): faixas horizontais no topo ou embaixo, com fundo escuro ou transparente, conforme a especificação de design."),
         Evolucao("1.4.58", "26/12", "Estabilidade", "O app passa a registrar o motivo de qualquer falha que o derrube, e o religar da acessibilidade espera o sistema ligar e tenta no máximo uma vez por minuto."),
