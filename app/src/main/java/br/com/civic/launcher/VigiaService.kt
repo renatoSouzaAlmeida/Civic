@@ -66,7 +66,7 @@ class VigiaService : Service() {
                 Intent.ACTION_SCREEN_OFF -> { apagouEm = System.currentTimeMillis(); getSharedPreferences("abertura", MODE_PRIVATE).edit().putLong("apagou_em", apagouEm).apply() }
                 Intent.ACTION_SCREEN_ON -> if (apagouEm > 0 && System.currentTimeMillis() - apagouEm > 60_000L) {
                     Abertura.registrar(this@VigiaService, "multimídia acordou (tela apagada por ${(System.currentTimeMillis() - apagouEm) / 60_000} min)")
-                    apagouEm = 0; AbrirLauncher.agendar(this@VigiaService)
+                    apagouEm = 0; AbrirLauncher.agendar(this@VigiaService); TocarAoLigar.agendar(this@VigiaService)
                 }
             }
         }
@@ -111,7 +111,7 @@ class VigiaService : Service() {
             else if (apagou > 0 && System.currentTimeMillis() - apagou > 60_000L) {
                 prefsAb.edit().putLong("apagou_em", 0L).apply()
                 Abertura.registrar(this, "app recriado com a tela acesa depois de ${(System.currentTimeMillis() - apagou) / 60_000} min apagada")
-                AbrirLauncher.agendar(this)
+                AbrirLauncher.agendar(this); TocarAoLigar.agendar(this)
             }
         }
         if (!telaRegistrada) runCatching {
