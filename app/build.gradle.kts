@@ -38,7 +38,7 @@ android {
             signingConfigs.findByName("civic")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-civic.pro")
         }
     }
     compileOptions {
