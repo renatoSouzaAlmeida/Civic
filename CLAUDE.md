@@ -33,3 +33,8 @@
 ## Histórico de versões
 - Todo novo pedido entra em `HistoricoVersoes` (`app/src/main/java/br/com/civic/launcher/ui/HistoricoVersoes.kt`, página em Config > Versões) como nova evolução, com o número da versão em que foi entregue (versão = 1.4.(execução do CI − 256)).
 - Pedidos seguidos sobre o mesmo módulo e assunto se **consolidam num só item**: a faixa de versões cresce (ex.: 1.4.16 a 1.4.36) e o resumo é reescrito. Resumo curto, em português.
+
+## Registros de erro
+- O app contém os erros em vez de fechar e os grava em `civic_relatorios` (tipo `abertura_launcher`, `dados->>'evento'`): `erro contido …`, `falha anterior …`, `travamento da tela principal …`, `travamento anterior …`.
+- **A cada pedido novo, antes de implementar, consulte esses registros recentes** (por exemplo, as últimas 24 h) e trate o que for novo, mesmo que o pedido seja outro.
+
