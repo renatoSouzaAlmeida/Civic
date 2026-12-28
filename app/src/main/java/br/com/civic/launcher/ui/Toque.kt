@@ -22,18 +22,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 
-/** Toque com resposta visual (encolhe um pouco) e vibração leve. Barato para a GPU. */
+/** Toque com resposta visual (encolhe um pouco). Barato para a GPU. */
 @Composable
 fun Modifier.toqueSuave(aoTocar: () -> Unit): Modifier {
     val fonte = remember { MutableInteractionSource() }
     val pressionado by fonte.collectIsPressedAsState()
     val leve = Configuracoes.obter(LocalContext.current).modoLeve
     val escala by animateFloatAsState(if (pressionado && !leve) 0.96f else 1f, tween(if (leve) 0 else 90), label = "toque")
-    val vibrar = LocalHapticFeedback.current
     return this
         .graphicsLayer { scaleX = escala; scaleY = escala }
         .clickable(interactionSource = fonte, indication = null) {
-            if (!leve) vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
+            // Sem vibração: a multimídia não tem motor e a chamada é uma ligação ao sistema que travava a tela quando o sistema estava ocupado.
             aoTocar()
         }
 }
