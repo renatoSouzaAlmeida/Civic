@@ -84,6 +84,8 @@ class Configuracoes private constructor(ctx: Context) {
     var tpmsMostrarTodos by mutableStateOf(prefs.getBoolean("tpms_todos", false))
         private set
     /** Geofence: avisar no Telegram e/ou mostrar a faixa quando o carro sai ou entra de uma área. */
+    /** Avisos de entrada e saída das áreas (Telegram, sino e faixa). Desligado por padrão: eram muitos e pouco relevantes. As áreas continuam valendo para reconhecer destinos. */
+    var geofenceAvisos by mutableStateOf(prefs.getBoolean("geofence_avisos", false))
     var geofenceTelegram by mutableStateOf(prefs.getBoolean("geofence_telegram", true))
         private set
     var geofenceFaixa by mutableStateOf(prefs.getBoolean("geofence_faixa", true))
@@ -170,6 +172,7 @@ class Configuracoes private constructor(ctx: Context) {
     fun salvarTpmsIdeal(v: Int) { tpmsIdealPsi = v; prefs.edit().putInt("tpms_ideal_psi", v).apply() }
     fun salvarTpmsBar(v: Boolean) { tpmsEmBar = v; prefs.edit().putBoolean("tpms_bar", v).apply() }
     fun salvarTpmsTodos(v: Boolean) { tpmsMostrarTodos = v; prefs.edit().putBoolean("tpms_todos", v).apply() }
+    fun salvarGeofenceAvisos(v: Boolean) { geofenceAvisos = v; prefs.edit().putBoolean("geofence_avisos", v).apply() }
     fun salvarGeofenceTelegram(v: Boolean) { geofenceTelegram = v; prefs.edit().putBoolean("geofence_telegram", v).apply() }
     fun salvarGeofenceFaixa(v: Boolean) { geofenceFaixa = v; prefs.edit().putBoolean("geofence_faixa", v).apply() }
     fun salvarReligarAcessibilidade(v: Boolean) { religarAcessibilidade = v; prefs.edit().putBoolean("religar_acessibilidade", v).apply() }

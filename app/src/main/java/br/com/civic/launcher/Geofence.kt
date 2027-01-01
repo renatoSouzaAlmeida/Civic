@@ -89,6 +89,7 @@ class Geofence private constructor(private val ctx: Context) {
 
     private fun aviso(a: Area, entrou: Boolean, l: Location) {
         val config = Configuracoes.obter(ctx)
+        if (!config.geofenceAvisos) return
         val hora = java.text.SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(java.util.Date())
         val texto = "📍 ${if (entrou) "Entrou em" else "Saiu de"} ${a.nome} (raio ${a.raioM} m) às $hora" +
             "\n🗺️ https://maps.google.com/?q=%.6f,%.6f".format(Locale.US, l.latitude, l.longitude)
