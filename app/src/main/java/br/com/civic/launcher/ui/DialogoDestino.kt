@@ -39,7 +39,7 @@ fun DialogoDestino(aoFechar: () -> Unit) {
     val ctx = LocalContext.current
     var buscando by remember { mutableStateOf(false) }
     fun escolher(nome: String) { Destino.escolher(ctx, nome, "perguntado"); aoFechar() }
-    if (buscando) { DialogoBuscaDestino(aoFechar); return }
+    if (buscando) { DialogoBuscaDestino(aoFechar) { a -> Destino.escolher(ctx, a.rotulo, "buscado", a.lat, a.lon); aoFechar() }; return }
     AlertDialog(
         onDismissRequest = aoFechar,
         title = { Text("Para onde você vai?", fontWeight = FontWeight.Bold) },
@@ -58,7 +58,7 @@ fun DialogoDestino(aoFechar: () -> Unit) {
 
 /** Digite o nome do lugar (ex.: "Hospital Santa Lúcia") ou o endereço; a busca mostra os resultados e o escolhido é salvo na viagem. */
 @Composable
-private fun DialogoBuscaDestino(aoFechar: () -> Unit) {
+fun DialogoBuscaDestino(aoFechar: () -> Unit, aoEscolher: (Achado) -> Unit) {
     val ctx = LocalContext.current
     var texto by remember { mutableStateOf("") }
     var resultados by remember { mutableStateOf<List<Achado>?>(null) }
@@ -83,7 +83,7 @@ private fun DialogoBuscaDestino(aoFechar: () -> Unit) {
                     if (lista.isEmpty()) Text("Não encontrei esse lugar. Tente com mais detalhes (cidade ou bairro).", fontSize = 16.sp)
                     else Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         lista.forEach { a ->
-                            Column(Modifier.fillMaxWidth().clickable { Destino.escolher(ctx, a.rotulo, "buscado", a.lat, a.lon); aoFechar() }.padding(vertical = 6.dp)) {
+                            Column(Modifier.fillMaxWidth().clickable { aoEscolher(a) }.padding(vertical = 6.dp)) {
                                 Text(a.nome, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 if (a.detalhe.isNotEmpty()) Text(a.detalhe, fontSize = 14.sp)
                             }

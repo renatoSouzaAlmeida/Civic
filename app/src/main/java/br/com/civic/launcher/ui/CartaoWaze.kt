@@ -91,14 +91,19 @@ fun CartaoWaze(sensores: Sensores, obd: ObdMonitor, modifier: Modifier) {
 @Composable
 fun DialogoEscolherDestino(aoFechar: () -> Unit) {
     val ctx = LocalContext.current
+    var buscar by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var cadastrar by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // Informar um destino novo: busca por nome ou endereço; o escolhido é registrado na viagem e já abre o mapa navegando até ele.
+    if (buscar) { DialogoBuscaDestino(aoFechar) { a -> Destino.escolher(ctx, a.rotulo, "buscado", a.lat, a.lon); aoFechar(); ctx.navegarPara("${a.rotulo} (${a.lat},${a.lon})") }; return }
+    if (cadastrar) { DialogoLugares(aoFechar); return }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = aoFechar,
         title = { Text("Para onde vamos?", fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                @Composable fun Linha(icone: androidx.compose.ui.graphics.vector.ImageVector, texto: String, detalhe: String = "", acao: () -> Unit) {
+                @Composable fun Linha(icone: androidx.compose.ui.graphics.vector.ImageVector, texto: String, detalhe: String = "", fechar: Boolean = true, acao: () -> Unit) {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Cores.Chip).clickable { aoFechar(); acao() }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Cores.Chip).clickable { if (fechar) aoFechar(); acao() }.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Icon(icone, null, tint = Cores.Destaque, modifier = Modifier.size(26.dp))
@@ -108,6 +113,8 @@ fun DialogoEscolherDestino(aoFechar: () -> Unit) {
                 Linha(Icons.Filled.Home, "Casa") { ctx.navegarFavorito("Home") }
                 Linha(Icons.Filled.Work, "Trabalho") { ctx.navegarFavorito("Work") }
                 Destino.lugares.forEach { l -> Linha(Icons.Filled.Place, l.nome, l.endereco) { ctx.navegarLugar(l) } }
+                Linha(Icons.Filled.Search, "Informar outro destino", "Buscar por nome do lugar ou endereço", fechar = false) { buscar = true; Destino.digitando = true }
+                Linha(Icons.Filled.Add, "Cadastrar novo endereço", "Salvar um lugar nos atalhos", fechar = false) { cadastrar = true }
                 Linha(Icons.Filled.Navigation, "Só abrir o mapa") { ctx.abrirNavegacaoComPainel() }
             }
         },
