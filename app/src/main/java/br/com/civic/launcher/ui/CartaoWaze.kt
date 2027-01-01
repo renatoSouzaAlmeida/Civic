@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import br.com.civic.launcher.Sensores
 import br.com.civic.launcher.Configuracoes
 import br.com.civic.launcher.abrirNavegacaoComPainel
+import br.com.civic.launcher.navegarPara
 import br.com.civic.launcher.navegarFavorito
 import br.com.civic.launcher.navegarLugar
 import br.com.civic.launcher.Destino
