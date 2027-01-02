@@ -27,6 +27,7 @@ data class Evolucao(val versao: String, val data: String, val modulo: String, va
  */
 object HistoricoVersoes {
     val itens = listOf(
+        Evolucao("1.4.70", "02/01", "Combustível", "Fim da identificação automática de abastecimento (só valem os lançados à mão). No cadastro, escolha entre Gasolina comum, Gasolina aditivada e Etanol."),
         Evolucao("1.4.69", "01/01", "Geofence", "Avisos de entrada e saída das áreas (Telegram, sino e faixa) desligados: eram muitos e pouco relevantes. As áreas continuam valendo para reconhecer lugares."),
         Evolucao("1.4.64 a 1.4.66", "28/12", "Estabilidade", "Retirada a vibração dos toques (travava a tela quando o sistema da multimídia estava ocupado). Erros do app são contidos e registrados em vez de fechar o launcher (com disjuntor para falhas em laço); o vigia da tela principal registra onde o app parou por mais de 4 s; os nomes do app aparecem legíveis nos registros."),
         Evolucao("1.4.63", "27/12", "Estabilidade", "Corrigida a falha que derrubava o launcher em laço (a placa do carro na Home quando a área disponível ficava pequena demais), que travava a multimídia e impedia fechar janelas e abrir a câmera de ré."),

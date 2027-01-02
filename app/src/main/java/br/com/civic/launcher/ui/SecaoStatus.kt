@@ -66,8 +66,8 @@ fun SecaoStatusApp() {
         if (obd.estado == EstadoObd.Conectado) {
             add(
                 when (obd.nivelTanqueSuportado) {
-                    true -> ItemStatus("Nível do tanque", NivelStatus.Ok, "O carro informa (${d.nivelCombustivel?.let { "$it%" } ?: "—"}): abastecimento automático ativo")
-                    false -> ItemStatus("Nível do tanque", NivelStatus.Atencao, "O carro não informa o nível pelo OBD: o abastecimento automático não funciona; lance à mão")
+                    true -> ItemStatus("Nível do tanque", NivelStatus.Ok, "O carro informa (${d.nivelCombustivel?.let { "$it%" } ?: "—"})")
+                    false -> ItemStatus("Nível do tanque", NivelStatus.Atencao, "O carro não informa o nível do tanque pelo OBD")
                     null -> ItemStatus("Nível do tanque", NivelStatus.Info, "Será verificado com o motor ligado")
                 }
             )

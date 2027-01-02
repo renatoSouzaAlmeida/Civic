@@ -189,10 +189,11 @@ private fun NovoAbastecimento(v: Veiculo) {
         }
         Text("Informe o preço por litro OU o valor total (o que você tiver).", color = Cores.TextoSuave, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Combustivel.entries.forEach { c -> Opcao(c.rotulo, comb == c, Modifier.weight(1f)) { comb = c } }
-            Opcao(if (cheio) "Tanque cheio ✓" else "Parcial", cheio, Modifier.weight(1f)) { cheio = !cheio }
+            Opcao("Gasolina comum", comb == Combustivel.Gasolina && !aditivada, Modifier.weight(1f)) { comb = Combustivel.Gasolina; aditivada = false }
+            Opcao("Gasolina aditivada", comb == Combustivel.Gasolina && aditivada, Modifier.weight(1f)) { comb = Combustivel.Gasolina; aditivada = true }
+            Opcao("Etanol", comb == Combustivel.Etanol, Modifier.weight(1f)) { comb = Combustivel.Etanol; aditivada = false }
         }
-        if (comb == Combustivel.Gasolina) Row { Opcao(if (aditivada) "Aditivada ✓" else "Gasolina comum", aditivada, Modifier.fillMaxWidth()) { aditivada = !aditivada } }
+        Row { Opcao(if (cheio) "Tanque cheio ✓" else "Parcial", cheio, Modifier.fillMaxWidth()) { cheio = !cheio } }
         erro?.let { Text(it, color = Cores.Vermelho, fontSize = 14.sp) }
         BotaoPilula("Salvar abastecimento", Icons.Filled.LocalGasStation, Modifier.fillMaxWidth()) {
             val k = km.toIntOrNull()
@@ -215,8 +216,6 @@ private fun NovoAbastecimento(v: Veiculo) {
             }
         }
         Text("Dica: para o consumo real, encha o tanque até o desarme da bomba e marque \"Tanque cheio\".", color = Cores.TextoSuave, fontSize = 13.sp)
-        val capacidade = br.com.civic.launcher.Configuracoes.obter(androidx.compose.ui.platform.LocalContext.current).capacidadeEfetiva
-        BotaoPilula("Simular abastecimento detectado (teste)", Icons.Filled.LocalGasStation, Modifier.fillMaxWidth()) { v.simularAbastecimento(capacidade) }
     }
 }
 
@@ -450,9 +449,10 @@ private fun EditarAbastecimento(v: Veiculo, a: Abastecimento, aoFechar: () -> Un
                 Campo("Litros (corrija com o da bomba)", litros, mascara = Mascara.Decimal2) { litros = it }
                 Campo("Km do painel", km, mascara = Mascara.Milhar) { km = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Combustivel.entries.forEach { c -> Opcao(c.rotulo, comb == c, Modifier.weight(1f)) { comb = c } }
+                    Opcao("Gasolina comum", comb == Combustivel.Gasolina && !aditivada, Modifier.weight(1f)) { comb = Combustivel.Gasolina; aditivada = false }
+                    Opcao("Gasolina aditivada", comb == Combustivel.Gasolina && aditivada, Modifier.weight(1f)) { comb = Combustivel.Gasolina; aditivada = true }
+                    Opcao("Etanol", comb == Combustivel.Etanol, Modifier.weight(1f)) { comb = Combustivel.Etanol; aditivada = false }
                 }
-                if (comb == Combustivel.Gasolina) Opcao(if (aditivada) "Aditivada ✓" else "Gasolina comum", aditivada, Modifier.fillMaxWidth()) { aditivada = !aditivada }
             }
         },
         confirmButton = {
